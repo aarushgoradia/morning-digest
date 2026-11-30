@@ -54,7 +54,8 @@ MAX_CANDIDATES = 500
 MAX_PER_SOURCE = 5  # newest N per source, so busy feeds can't crowd out quiet ones
 TOP_N = 5  # STEM picks per day
 LITERARY_N = 7  # Literary picks per day (fewer if the day doesn't earn seven)
-LITERARY_SHORTLIST_N = 24
+LITERARY_SHORTLIST_N = 24  # 12 recent + 12 from the archives, shortlisted in separate passes
+LITERARY_MIN_OLD = 2  # at least this many of the day's Literary picks come from the archives
 LITERARY_WINDOW_DAYS = 45  # "new" on the Literary tab; anything older counts as archive
 LITERARY_MAX_NEW = 320  # candidates shown to the first-pass editor
 LITERARY_MAX_OLD = 280
@@ -254,7 +255,7 @@ def parse_feed(feed: dict, raw: bytes) -> list[dict]:
         full = ""
         if e.get("content"):
             full = strip_html(" ".join(c.get("value", "") for c in e.content))
-        items.append({
+        item = {
             "title": strip_html(e.get("title", "")) or "(untitled)",
             "url": link,
             "source": feed.get("source") or feed["name"],
@@ -266,7 +267,9 @@ def parse_feed(feed: dict, raw: bytes) -> list[dict]:
             "summary": summary or full[:1000],
             # Full-text word count when the feed ships content:encoded (0 = unknown).
             "words": word_count(full) if word_count(full) > word_count(summary) else 0,
-        })
+        }
+        split_byline(item)
+        items.append(item)
     return items
 
 
@@ -343,25 +346,35 @@ def clean_title(title: str, source: str = "") -> str:
 def clean_author(author: str, source: str = "") -> str:
     """Feeds often put the site, "Editor" or a no-reply address where the writer should be."""
     author = re.sub(r"\s*\(?\S+@\S+\)?", "", author or "").strip(" ,")
+    if author.startswith("@"):  # a social handle, not a name
+        return ""
     if author.startswith("http") or author.lower() in ("editor", "editors", "admin", "staff", "the editors", "unknown"):
         return ""
     plain = lambda t: re.sub(r"[^a-z]", "", t.lower().removeprefix("the "))
     return "" if plain(author) and (plain(author) in plain(source) or plain(source) in plain(author)) else author
 
 
-# Magazines that fold the writer's name into the page title, each in its own way.
+# Magazines that fold the writer's name into the title, each in its own way. Where they do,
+# the feed's "author" is usually whoever posted it, so the name in the title wins.
 BYLINE_IN_TITLE = {
     "London Review of Books": re.compile(r"^(?P<author>[^·]{3,60}) · (?P<title>.+)$"),
     "Harper's Magazine": re.compile(r"^(?P<title>.+?),? by (?P<author>[^,]{3,60})$"),
     "The Paris Review": re.compile(r"^(?P<title>.+?) by (?P<author>[A-Z][^,]{2,60}?)(?:, translated by .+)?$"),
+    "The London Magazine": re.compile(r"^(?P<title>.+?) by (?P<author>[A-Z][^,|]{2,60})$"),
+    "Los Angeles Review": re.compile(r"^(?P<title>.+?) by (?P<author>[A-Z][^,|]{2,60})$"),
+    "Minor Literatures": re.compile(r"^(?P<title>.+?) — (?P<author>[^\[—]{3,60}?)(?: \[.*\])?$"),
 }
+# Anywhere: “Title” by Author. The quotation marks make it safe to split.
+QUOTED_BYLINE = re.compile(r"^[“\"‘](?P<title>.+?)[”\"’],? by (?P<author>[^,|]{3,60})$")
+SECTION_PREFIX = re.compile(r"^(?:Fiction|Poetry|Poem|Essay|Essays|Review|Interview|Nonfiction|Archive) \| ", re.I)
 
 
 def split_byline(c: dict) -> None:
-    m = BYLINE_IN_TITLE.get(c["source"], re.compile("$^")).match(c["title"])
+    c["title"] = SECTION_PREFIX.sub("", c["title"])
+    m = BYLINE_IN_TITLE.get(c["source"], re.compile("$^")).match(c["title"]) or QUOTED_BYLINE.match(c["title"])
     if m:
         c["title"] = m["title"].strip()
-        c["author"] = c.get("author") or m["author"].strip()
+        c["author"] = m["author"].strip()
 
 
 def site_name(url: str) -> str:
@@ -415,11 +428,15 @@ def fetch_archive_source(feed: dict, rng: random.Random | None = None) -> list[d
             for link, text in page_links(url, raw.decode("utf-8", "ignore"), feed.get("link_pattern", "."), external):
                 m = None if external else year_rx.search(link)
                 year = int(m.group(1)) + int(feed.get("year_offset", 0)) if m else None
+                if year and not 1850 <= year <= today_et().year:  # an issue number that only looked like a year
+                    year = None
                 slug = link.rstrip("/").rsplit("/", 1)[-1].rsplit(".", 1)[0].replace("-", " ")
+                kind = re.search(r"/(poetry|poems?|fiction|interviews?)/", link)
+                category = {"poe": "poetry", "fic": "fiction", "int": "interview"}[kind.group(1)[:3]] if kind else feed.get("category", "")
                 found.append({
                     "title": text[:200] or slug.title(), "url": link,
                     "source": site_name(link) if external else source, **({"via": feed["name"]} if external else {}),
-                    "category": feed.get("category", ""), "access": feed.get("access", ""), "author": "",
+                    "category": category, "access": feed.get("access", ""), "author": "",
                     "published": year_iso(year) if year else "", "year_only": True,
                     "summary": "", "words": 0, "crawled": True,
                 })
@@ -526,6 +543,13 @@ def gather_candidates(feeds: list[dict], seen: dict, fetcher=fetch_feed) -> tupl
     return candidates[:MAX_CANDIDATES], window
 
 
+def vintage(c: dict) -> bool:
+    """From the archives: ARCHIVE_YEARS old or more, or an undated piece out of a back issue.
+    (A piece from four months ago is not new, but it is not an archive discovery either.)"""
+    year = (c.get("published") or "")[:4]
+    return bool(c.get("archive")) and (int(year) <= today_et().year - ARCHIVE_YEARS if year.isdigit() else bool(c.get("crawled")))
+
+
 def gather_literary(feeds: list[dict], seen: dict, fetcher=fetch_feed) -> list[dict]:
     """Candidates for the Literary tab, where age doesn't count against a piece.
 
@@ -557,14 +581,15 @@ def gather_literary(feeds: list[dict], seen: dict, fetcher=fetch_feed) -> list[d
         kind = "new" if fresh else "back" if item.pop("back_issue", False) else "stale"
         key = (item["source"], kind)
         per_source[key] = per_source.get(key, 0) + 1
-        if per_source[key] <= {"new": caps.get(item["source"], 6), "back": 12, "stale": 2}[kind]:
+        if per_source[key] <= {"new": caps.get(item["source"], 6), "back": 30, "stale": 2}[kind]:
             {"new": new, "back": old, "stale": stale}[kind].append(item)
+    # Of the back issues, the genuinely old come first: they are the scarce ones.
+    old.sort(key=lambda i: not vintage(i))  # stable, so still random within each group
     new = new[:LITERARY_MAX_NEW]
-    old = old[:LITERARY_MAX_OLD - 40] + stale[:max(40, LITERARY_MAX_OLD - len(old))]
-    old = old[:LITERARY_MAX_OLD]
+    old = (old[:LITERARY_MAX_OLD - 40] + stale[:max(40, LITERARY_MAX_OLD - len(old))])[:LITERARY_MAX_OLD]
     candidates = new + old
-    log.info("%d items fetched, %d literary candidates (%d recent, %d from archives)",
-             len(all_items), len(candidates), len(new), len(old))
+    log.info("%d items fetched, %d literary candidates (%d recent, %d older, of which %d from the archives proper)",
+             len(all_items), len(candidates), len(new), len(old), sum(map(vintage, candidates)))
     return candidates
 
 
@@ -774,7 +799,7 @@ is not quality: a wonderful essay from an obscure magazine beats a routine one f
 
 AGE IS NOT A FACTOR. An essay from 1985 or a story from 1962 competes on equal terms with one \
 published this week. Never prefer a piece because it is new; never mark one down because it is old. \
-Candidates marked "archive: yes" came from a magazine's back issues.
+Candidates marked "archive: yes" are {years} or more years old, or come undated from a magazine's back issues.
 
 Three kinds of writing matter about equally, and none may crowd out the others:
 A. Essays, ideas and long-form nonfiction: philosophy and the history of ideas; history, society \
@@ -800,9 +825,12 @@ Judge the writing you can actually see.
 
 {standards}
 The mix for today, as a guide and not a quota:
-- at least 2 pieces of fiction or poetry when there are worthy ones (C must not be squeezed out),
+- at least 2 pieces of fiction or poetry (C must not be squeezed out), and at least 1 of them a \
+POEM whenever a poem worth reading is among the candidates. Do not pick more than 2 short stories,
 - 1 or 2 pieces of criticism, the rest essays and nonfiction,
-- at least 2 pieces from the archives (archive: yes) when they deserve it; more is welcome,
+- REQUIRED: at least {min_old} of your picks must be marked "archive: yes", and 3 is better. This \
+is the one hard rule. The reader can find this week's writing anywhere; the archive is what only \
+you can bring them. Leave a new piece out to make room if you must,
 - exactly 1 WILDCARD (wildcard=true): the strangest, most beautiful or most provoking thing here, \
 the one nobody would have predicted,
 - exactly 1 FEATURED piece (featured=true): the one you would press on the reader first.
@@ -835,9 +863,10 @@ sometimes an excerpt, so use what you know of the writer and the magazine, keep 
 be extraordinary, and take chances on names you don't recognise.
 
 {standards}
-Make the shortlist wide: roughly a third fiction and poetry, a third criticism (including writers' \
-interviews), a third essays and nonfiction. At least a third of it from the archives (archive: yes), \
-across different decades. Include a few true long shots. At most 2 from any one publication, and \
+{pool}
+Make the shortlist wide: roughly a third fiction and poetry (with at least 2 poems or groups of \
+poems, when there are any), a third criticism (including writers' interviews), a third essays and \
+nonfiction. Include a few true long shots. At most 2 from any one publication, and \
 no two by the same author. Skip tables of contents, letters pages, mastheads, contributor notes, \
 advertisements and anything that is plainly not a piece of writing. Return candidate ids, best first.
 
@@ -902,7 +931,8 @@ OUTPUT_SCHEMA = {
 
 
 def build_system_prompt(taste: str, learned: str, feedback: list[dict], library: dict | None = None,
-                        recent: str = "", shortlist: bool = False, section: str = "stem") -> str:
+                        recent: str = "", shortlist: bool = False, section: str = "stem",
+                        pool: str = "", m: int = 0) -> str:
     learned_block = f"\n<learned_from_feedback>\n{learned.strip()}\n</learned_from_feedback>\n" if learned.strip() else ""
     examples = "\n".join(x for x in (format_feedback_examples(feedback), format_library_examples(library or {})) if x)
     examples_block = (
@@ -926,8 +956,14 @@ def build_system_prompt(taste: str, learned: str, feedback: list[dict], library:
             "it shows where the bar is (what they found shallow or badly written), not which subjects to "
             f"repeat. Do not narrow the selection toward what they liked.\n{examples}\n</recent_reactions>\n"
             if examples else "")
+        pool_note = {
+            "new": "Every candidate in this batch is recent. A second batch, from the archives, is shortlisted separately.",
+            "old": "Every candidate in this batch comes from the archives: back issues from many decades. Choose "
+                   "what has lasted, and spread your choices across decades rather than staying near the present.",
+        }.get(pool, "")
         return (sec["first_pass"] if shortlist else sec["editor"]).format(
-            n=sec["n"], m=sec["shortlist_n"], standards=LITERARY_STANDARDS, taste=taste.strip(),
+            n=sec["n"], m=m or sec["shortlist_n"], taste=taste.strip(), pool=pool_note,
+            standards=LITERARY_STANDARDS.format(years=ARCHIVE_YEARS), min_old=LITERARY_MIN_OLD,
             examples=examples_block, recent=recent_block)
     template = SHORTLIST_INSTRUCTIONS if shortlist else EDITOR_INSTRUCTIONS
     return template.format(
@@ -938,7 +974,7 @@ def build_system_prompt(taste: str, learned: str, feedback: list[dict], library:
     )
 
 
-def build_user_prompt(candidates: list[dict], shortlist: bool = False, section: str = "stem") -> str:
+def build_user_prompt(candidates: list[dict], shortlist: bool = False, section: str = "stem", m: int = 0) -> str:
     sec = SECTIONS[section]
     rows = []
     for i, c in enumerate(candidates):
@@ -948,7 +984,7 @@ def build_user_prompt(candidates: list[dict], shortlist: bool = False, section: 
         body = f"text: {c['text']}" if c.get("text") else f"excerpt: {c['summary'][:cut] or '(none)'}"
         when = c["published"][:4] if c.get("year_only") else c["published"][:10]
         extra = "".join(f"{k}: {v}\n" for k, v in (
-            ("found via", c.get("via")), ("access", c.get("access")), ("archive", "yes" if c.get("archive") else "")) if v)
+            ("found via", c.get("via")), ("access", c.get("access")), ("archive", "yes" if vintage(c) else "")) if v)
         rows.append(
             f'<candidate id="{i}">\n'
             f"title: {c['title']}\nsource: {c['source']} ({c['category'] or 'general'})\n"
@@ -956,7 +992,7 @@ def build_user_prompt(candidates: list[dict], shortlist: bool = False, section: 
             + ("series: looks like a later installment; needs earlier parts\n" if later_installment(c) else "") +
             f"{body}\n</candidate>"
         )
-    ask = (f"Return the ids of your {sec['shortlist_n']} shortlisted candidates as JSON." if shortlist
+    ask = (f"Return the ids of your {m or sec['shortlist_n']} shortlisted candidates as JSON." if shortlist
            else f"Return your picks as JSON by candidate id ({'up to ' if 'editor' in sec else ''}{sec['n']}).")
     return f"{len(candidates)} candidates:\n\n" + "\n\n".join(rows) + f"\n\n{ask}"
 
@@ -1124,8 +1160,21 @@ def rank(candidates: list[dict], taste: str, learned: str, feedback: list[dict],
             pool, how = candidates, ""
             if read_text and len(candidates) > m:
                 try:
-                    raw = llm(prompt(shortlist=True), build_user_prompt(candidates, True, section), SHORTLIST_SCHEMA)
-                    short = validate_shortlist(raw, candidates, m + 4)
+                    if literary:
+                        # Recent and archive pieces are shortlisted apart, so that fresh
+                        # writing can't crowd the back issues out before anyone reads them.
+                        short = []
+                        for kind, group in (("new", [c for c in candidates if not vintage(c)]),
+                                            ("old", [c for c in candidates if vintage(c)])):
+                            if not group:
+                                continue
+                            raw = llm(build_system_prompt(taste, learned, feedback, library, recent, shortlist=True,
+                                                          section=section, pool=kind, m=m // 2),
+                                      build_user_prompt(group, True, section, m // 2), SHORTLIST_SCHEMA)
+                            short += validate_shortlist(raw, group, m // 2 + 2)
+                    else:
+                        raw = llm(prompt(shortlist=True), build_user_prompt(candidates, True, section), SHORTLIST_SCHEMA)
+                        short = validate_shortlist(raw, candidates, m + 4)
                     if len(short) >= n:
                         read_text(short)
                         n_read = sum(1 for c in short if c.get("text"))
@@ -1138,8 +1187,20 @@ def rank(candidates: list[dict], taste: str, learned: str, feedback: list[dict],
                     log.warning("shortlist pass failed: %s; picking from excerpts", exc)
             if literary and pool is candidates:
                 pool = [c for c in candidates if readable(c)][:120]
-            raw = llm(prompt(), build_user_prompt(pool, False, section), schema)
+            ask = build_user_prompt(pool, False, section)
+            raw = llm(prompt(), ask, schema)
             picks = validate_picks(raw, pool, n)
+            need = min(LITERARY_MIN_OLD, sum(map(vintage, pool))) if literary else 0
+            if picks and sum(map(vintage, picks)) < need:  # the one hard rule; ask once more
+                log.info("literary: only %d archive picks, asking again for %d", sum(map(vintage, picks)), need)
+                try:
+                    raw = llm(prompt(), ask + f"\n\nA first selection had too few archive pieces. At least {need} of "
+                              'your picks MUST be candidates marked "archive: yes". Choose again.', schema)
+                    again = validate_picks(raw, pool, n)
+                    if sum(map(vintage, again)) > sum(map(vintage, picks)):
+                        picks = again
+                except Exception as exc:
+                    log.warning("second literary pass failed: %s", exc)
             if picks:
                 if len(picks) < n and not literary:  # top up: shortlist first, then newest unpicked items
                     picked = {p["url"] for p in picks}
@@ -1274,8 +1335,7 @@ def literary_shelf(p: dict) -> str:
         return "featured"
     if p.get("wildcard"):
         return "wildcard"
-    year = pick_year(p)
-    if p.get("archive") and (year <= today_et().year - ARCHIVE_YEARS if year else p.get("crawled")):
+    if vintage(p):
         return "archives"  # old, or an undated piece pulled from a magazine's back issues
     return FORM_SHELF.get(p.get("form") or "", "essays")
 

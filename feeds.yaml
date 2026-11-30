@@ -182,20 +182,20 @@ feeds:
   - {name: The New Yorker (culture), source: The New Yorker, url: "https://www.newyorker.com/feed/culture", category: literary, access: library}
   - {name: The New Yorker (Page-Turner), source: The New Yorker, url: "https://www.newyorker.com/feed/books/page-turner", category: books, access: library}
   # A random Monday since 1950. Not every Monday has an issue; misses are skipped.
-  - {name: The New Yorker (archive), source: The New Yorker, type: archive, url: "https://www.newyorker.com/magazine/{yyyy}/{mm}/{dd}", dates: {from: 1950, weekday: 0}, link_pattern: "^/magazine/\\d{4}/\\d\\d/\\d\\d/[^/]+$", sample: 4, max_items: 8, category: literary, access: library}
+  - {name: The New Yorker (archive), source: The New Yorker, type: archive, url: "https://www.newyorker.com/magazine/{yyyy}/{mm}/{dd}", dates: {from: 1950, weekday: 0}, link_pattern: "^/magazine/\\d{4}/\\d\\d/\\d\\d/[^/]+$", sample: 7, max_items: 8, category: literary, access: library}
   - {name: The Atlantic (magazine), source: The Atlantic, url: "https://www.theatlantic.com/feed/magazine/", category: literary, access: paid}
   - {name: The Atlantic (books), source: The Atlantic, url: "https://www.theatlantic.com/feed/channel/books/", category: books, access: paid}
   # LRB and NYRB date every piece to its issue, so a whole issue arrives at once.
   - {name: London Review of Books, url: "https://www.lrb.co.uk/feeds/rss", category: books, max_items: 12, access: limited}
-  - {name: London Review of Books (archive), source: London Review of Books, type: archive, url: "https://www.lrb.co.uk/the-paper/v{a:02d}/n{b:02d}", ranges: {a: [1, 47], b: [1, 22]}, link_pattern: "^/the-paper/v\\d+/n\\d+/[^/]+/[^/]+$", year_regex: "/v(\\d+)/", year_offset: 1978, sample: 3, category: books, access: limited}
+  - {name: London Review of Books (archive), source: London Review of Books, type: archive, url: "https://www.lrb.co.uk/the-paper/v{a:02d}/n{b:02d}", ranges: {a: [1, 47], b: [1, 22]}, link_pattern: "^/the-paper/v\\d+/n\\d+/[^/]+/[^/]+$", year_regex: "/v(\\d+)/", year_offset: 1978, sample: 5, category: books, access: limited}
   - {name: The New York Review of Books, url: "https://feeds.feedburner.com/nybooks", category: books, max_items: 12, access: paid}
-  - {name: The New York Review of Books (archive), source: The New York Review of Books, type: archive, url: "https://www.nybooks.com/issues/{a}/", ranges: {a: [1963, 2025]}, via_pattern: "^/issues/\\d{4}/\\d\\d/\\d\\d/?$", link_pattern: "^/articles/\\d{4}/\\d\\d/\\d\\d/[^/]+/?$", sample: 3, category: books, access: paid}
+  - {name: The New York Review of Books (archive), source: The New York Review of Books, type: archive, url: "https://www.nybooks.com/issues/{a}/", ranges: {a: [1963, 2025]}, via_pattern: "^/issues/\\d{4}/\\d\\d/\\d\\d/?$", link_pattern: "^/articles/\\d{4}/\\d\\d/\\d\\d/[^/]+/?$", sample: 5, category: books, access: paid}
   - {name: Granta, url: "https://granta.com/feed/", category: literary, access: limited}
   - {name: Granta (archive), source: Granta, type: archive, url: "https://granta.com/feed/?paged={a}", ranges: {a: [5, 300]}, category: literary, access: limited}
   - {name: The Paris Review, url: "https://www.theparisreview.org/blog/feed/", category: literary, access: free}
-  - {name: The Paris Review (back issues), source: The Paris Review, type: archive, url: "https://www.theparisreview.org/back-issues/{a}", ranges: {a: [1, 250]}, link_pattern: "^/(interviews|fiction|poetry|letters-essays|miscellaneous)/\\d+/[^/]+$", sample: 3, category: literary, access: paid}
+  - {name: The Paris Review (back issues), source: The Paris Review, type: archive, url: "https://www.theparisreview.org/back-issues/{a}", ranges: {a: [1, 250]}, link_pattern: "^/(interviews|fiction|poetry|letters-essays|miscellaneous)/\\d+/[^/]+$", sample: 5, category: literary, access: paid}
   - {name: The Paris Review (interviews), source: The Paris Review, type: archive, url: "https://www.theparisreview.org/interviews", link_pattern: "^/interviews/\\d+/[^/]+$", sample: 1, max_items: 6, category: literary, access: paid}
-  - {name: Harper's Magazine (archive), source: Harper's Magazine, type: archive, url: "https://harpers.org/archive/{a}/{b:02d}/", ranges: {a: [1950, 2024], b: [1, 12]}, link_pattern: "^/archive/\\d{4}/\\d\\d/[^/]+/?$", sample: 3, category: essays, access: paid}
+  - {name: Harper's Magazine (archive), source: Harper's Magazine, type: archive, url: "https://harpers.org/archive/{a}/{b:02d}/", ranges: {a: [1950, 2024], b: [1, 12]}, link_pattern: "^/archive/\\d{4}/\\d\\d/[^/]+/?$", sample: 5, category: essays, access: paid}
   - {name: The Point (archive), source: The Point, type: archive, url: "https://thepointmag.com/feed/?paged={a}", ranges: {a: [3, 60]}, category: essays, access: limited}
 
   # ───────────────────────── Review magazines: long review-essays on books, history & ideas
@@ -214,7 +214,7 @@ feeds:
   - {name: The Hedgehog Review, type: page, url: "https://hedgehogreview.com/web-features/thr", link_pattern: "^/web-features/thr/posts/[^/]+$", category: essays, access: limited}
   - {name: Sydney Review of Books, type: page, url: "https://sydneyreviewofbooks.com/", link_pattern: "^/(reviews|essays)/[^/]+/?$", category: books, access: free}
   - {name: The Sewanee Review, type: page, url: "https://thesewaneereview.com/", link_pattern: "^/articles/[^/]+$", category: literary, access: limited}
-  - {name: Bookforum (back issues), source: Bookforum, type: archive, url: "https://www.bookforum.com/print/archive", via_pattern: "^/print/\\d+$", link_pattern: "^/print/\\d+/[^/]+-\\d+$", sample: 2, category: books, access: free}
+  - {name: Bookforum (back issues), source: Bookforum, type: archive, url: "https://www.bookforum.com/print/archive", via_pattern: "^/print/\\d+$", link_pattern: "^/print/\\d+/[^/]+-\\d+$", year_regex: "/print/(\\d\\d)\\d\\d/", year_offset: 1993, sample: 2, category: books, access: free}
   - {name: Jewish Review of Books, url: "https://jewishreviewofbooks.com/feed/", category: books, access: limited}
   - {name: Literary Review of Canada, url: "https://reviewcanada.ca/feed/", category: books, access: limited}
   - {name: Chicago Review of Books, url: "https://chireviewofbooks.com/feed/", category: books, access: free}
@@ -269,6 +269,16 @@ feeds:
   # ───────────────────────── Poetry
   - {name: Poetry Foundation (poem of the day), source: Poetry Foundation, type: page, url: "https://www.poetryfoundation.org/poems/poem-of-the-day", link_pattern: "^/poems/\\d+/[^/]+$", category: poetry, access: free}
   - {name: Academy of American Poets (poem-a-day), source: Academy of American Poets, type: page, url: "https://poets.org/poem-a-day", link_pattern: "^/poem/[^/]+$", category: poetry, access: free}
+  # poets.org keeps thousands of poems, many of them classics; a few random pages of the list each day.
+  - {name: Academy of American Poets (poems), source: Academy of American Poets, type: archive, url: "https://poets.org/poems?page={a}", ranges: {a: [0, 600]}, link_pattern: "^/poem/[^/]+$", sample: 3, max_items: 6, category: poetry, access: free}
+  - {name: Poetry (current issue), source: Poetry, type: archive, url: "https://www.poetryfoundation.org/poetrymagazine", via_pattern: "^/poetrymagazine/issue/\\d+/[^/]+$", link_pattern: "^/poetrymagazine/poems/\\d+/[^/]+$", sample: 1, max_items: 10, category: poetry, access: free}
+  - {name: The Paris Review (poems), source: The Paris Review, type: archive, url: "https://www.theparisreview.org/poetry", link_pattern: "^/poetry/\\d+/[^/]+$", sample: 1, max_items: 6, category: poetry, access: paid}
+  - {name: The Guardian (poem of the week), source: The Guardian, url: "https://www.theguardian.com/books/series/poemoftheweek/rss", category: poetry, access: free}
+  - {name: The Guardian (poem of the week archive), source: The Guardian, type: archive, url: "https://www.theguardian.com/books/series/poemoftheweek?page={a}", ranges: {a: [2, 40]}, link_pattern: "^/books/(booksblog/)?\\d{4}/[a-z]{3}/\\d\\d/poem-of-the-week[^/]*$", sample: 1, max_items: 6, category: poetry, access: free}
+  - {name: The Poetry Archive, type: page, url: "https://poetryarchive.org/explore/?type=poems", link_pattern: "^/poem/[^/]+/?$", category: poetry, access: free}
+  - {name: Poetry London, url: "https://poetrylondon.co.uk/feed/", category: poetry, access: free}
+  - {name: Granta (poetry), source: Granta, url: "https://granta.com/category/poetry/feed/", category: poetry, access: limited}
+  - {name: The Common (poetry archive), source: The Common, type: archive, url: "https://www.thecommononline.org/category/poetry/feed/?paged={a}", ranges: {a: [1, 30]}, sample: 1, category: poetry, access: free}
 
   # ───────────────────────── Literature in translation & writing from elsewhere
   - {name: Words Without Borders, url: "https://wordswithoutborders.org/feed/", category: literary, access: free}
