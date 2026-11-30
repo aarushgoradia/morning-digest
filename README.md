@@ -1,12 +1,24 @@
 # Morning Digest
 
-Every night, GitHub Actions builds the next morning's digest. It's scheduled several times after midnight Eastern, because GitHub often starts scheduled runs hours late; the first run of the day does the work and the rest exit early. Each run:
+Every night, GitHub Actions builds the next morning's digest: two tabs. **STEM** is five fresh pieces. **Literary** is up to seven pieces of any age (essays, criticism, fiction, poetry), chosen for the writing rather than the date. It's scheduled several times after midnight Eastern, because GitHub often starts scheduled runs hours late; the first run of the day does the work and the rest exit early. Each run:
 
 1. collects new items from the feeds in `feeds.yaml` (last 48 hours, widening to 7 days on slow days; anything already shown is skipped),
-2. has Claude (`claude-sonnet-5-5`) pick the 5 best against `taste.md`, in two passes: a shortlist of about 14 from the excerpts, then a final pick after reading the opening 1,500 words of each shortlisted piece. The 5 are 4 picks plus 1 wildcard from outside your usual interests, each with a one-line reason to read it. The 4 are 2-3 STEM pieces from different fields plus at least one essay, literary or history piece, and the last few days' picks are shown to the ranker so the fields rotate,
+2. splits the sources into the two tabs (by `category`, see the top of `feeds.yaml`) and has Claude (`claude-sonnet-5-5`) pick each tab separately, in two passes: a shortlist from the excerpts, then a final pick after reading the opening 1,500 words of each shortlisted piece. The STEM tab's 5 are 4 picks spread across its fields plus 1 wildcard, judged against `taste.md`, each with a one-line reason to read it. The last few days' picks are shown to the ranker so the fields rotate,
 3. saves the day's picks to `state/archive/` and renders the pages (today's digest, Library, Archive), then deploys them to GitHub Pages.
 
 Pieces that need an earlier post to make sense (part 4 of a series, mid-course lecture notes) are flagged and skipped, and no source gets two picks in one day.
+
+### The Literary tab
+
+The Literary tab works differently, because a great essay from 1985 is worth as much as one from this week.
+
+- **Where pieces come from.** Three places: what the magazines published in the last 45 days; their back issues; and curators. Each night the digest opens a few random back issues of The New Yorker (since 1950), the LRB (since 1979), the NYRB (since 1963), Harper's (since 1950), The Paris Review, Granta, n+1, Cabinet, Bookforum and about twenty others (31 archives in all), so over time the whole archive passes in front of the editor. Arts & Letters Daily and Longreads supply pieces from publications that aren't on the list, and the link goes to the original, not the curator.
+- **How they're chosen.** Candidates are sampled at random, a few per source, never newest-first. A first pass shortlists 24 from titles, authors and excerpts; the editor then reads the opening of each and keeps up to 7, fewer on a thin day. Its brief is `literary.md`, not `taste.md`: no recency preference, a rough balance of essays, criticism, and fiction and poetry, no steering toward engineering, and very little learning from votes (they set the quality bar, not the subjects).
+- **Honest introductions.** The editor may only pick a piece whose text it actually read, and writes its introduction from that text alone, to make you want to open it rather than to summarize it. Titles, authors and dates come from the article's own page, never from the model. A piece is never recommended twice.
+- **On the page.** An editor's pick, then Essays & Ideas, Criticism, Fiction & Poetry, From the Archives (three years old or more) and Something Unexpected; sections with nothing in them are left out. Each piece shows its form, publication, date or year, author, reading time when it can be measured, and how you can read it: **Free**, **Some free articles** (metered), **Princeton library** (paywalled on the site; The New Yorker is on PressReader through the library) or **Subscription**. The label is per publication, set by `access:` in `feeds.yaml`, so an individual article can differ. Nothing gets around a paywall: for paywalled pieces the editor has read only the free opening, and the link goes to the publisher.
+- **Nothing vanishes overnight.** Earlier Literary picks you haven't rated or saved stay under **Still on the shelf** for three weeks (up to 6). Rate one or save it and it leaves at the next build. Everything is also on the Archive page.
+
+Not available: The Browser (subscribers only), The Atlantic's back issues, TLS, Asymptote and Places Journal (they refuse automated requests), and The Hudson Review (rate-limited). New pieces from The Atlantic still come through its feeds.
 
 The page has 👍/👎 buttons on each pick, with reason tags (too verbose, too shallow, great depth…) and an optional note. **Send to GitHub** opens one pre-filled GitHub issue. Submit it and the next run:
 
@@ -28,7 +40,8 @@ To skip the trip to GitHub, create a [fine-grained personal access token](https:
 | File | What it is |
 |---|---|
 | `feeds.yaml` | Feed list (`name`, `url`, optional `category`) |
-| `taste.md` | Your taste profile, written by you. Edit it any time. |
+| `taste.md` | Your taste profile for the STEM tab, written by you. Edit it any time. |
+| `literary.md` | The editorial brief for the Literary tab. Edit it any time. |
 | `digest.py` | Fetch → rank → render |
 | `templates/` | The page: Newsreader + Inter type, light and dark themes, follows your system setting |
 | `state/` | Committed by the workflow: `seen.json`, `feedback.jsonl`, `library.json`, `learned_taste.md`, `meta.json`, `pages.json`, and `archive/` (one ~2 KB JSON file per day, shown on the Archive page) |
@@ -41,7 +54,7 @@ To skip the trip to GitHub, create a [fine-grained personal access token](https:
 4. **Allow the workflow to push.** Go to **Settings → Actions → General → Workflow permissions** and choose **Read and write permissions**. This lets it commit `state/`.
 5. **Run it once.** Go to **Actions → Daily digest → Run workflow**. The page will be at `https://<you>.github.io/<repo>/`.
 
-Without an API key the digest still builds. It falls back to the 5 newest items, using each one's first sentence as the summary.
+Without an API key the digest still builds. Each tab falls back to its newest items, using each one's first sentence as the summary.
 
 ## Run locally
 
@@ -66,7 +79,8 @@ ANTHROPIC_API_KEY=sk-ant-... python digest.py --dry-run
 
 ## Tuning
 
-- **Change what you want:** edit `taste.md`. It's the top-priority input to the ranker.
-- **Add or remove sources:** edit `feeds.yaml` (165 sources, grouped by topic). Feeds tagged `wildcard` exist mainly to supply the wildcard slot. Each source contributes at most its 5 newest items per day, so busy feeds can't crowd out quiet blogs.
+- **Change what you want:** edit `taste.md` (STEM) or `literary.md` (Literary). They're the top-priority input to each editor.
+- **Literary knobs** at the top of `digest.py`: `LITERARY_N` (pieces a day, 7), `LITERARY_WINDOW_DAYS` (what counts as new, 45), `ARCHIVE_YEARS` (3), `SHELF_DAYS` (21).
+- **Add or remove sources:** edit `feeds.yaml` (296 entries, 170 of them on the Literary side, grouped by topic). A source's `category` decides its tab; `section: stem` or `section: literary` overrides it. `type: archive` adds a magazine's back catalogue (see the notes at the top of the file). Feeds tagged `wildcard` exist mainly to supply the wildcard slots. Each source contributes at most its 5 newest items per day, so busy feeds can't crowd out quiet blogs.
 - **A blog with no RSS feed:** add it with `type: page` and a `link_pattern` regex matching its post URLs (see the Rikiya Takehi entry). The digest watches the index page for new links and reads each new post's title, date and description once.
 - **Window:** set the `LOOKBACK_HOURS` env var (default 48).

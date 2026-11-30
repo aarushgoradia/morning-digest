@@ -18,10 +18,12 @@
 {% for day in days %}
   <section class="day" id="d{{ day.date }}">
     <div class="shelf-title"><h2>{{ day.date|humandate }}</h2><span>{{ day.picks|length }} pieces</span></div>
-    {% for p in day.picks %}
+    {% for label, picks in day.picks|by_section %}{% if picks %}
+    <h3 class="side">{{ label }}</h3>
+    {% for p in picks %}
     <article class="item">
       <div class="kicker">
-        <span class="cat">{% if p.wildcard %}Wildcard{% else %}{{ p.category|catlabel }}{% endif %}</span><span class="dot"></span><span>{{ p.source }}</span>
+        <span class="cat">{% if p.wildcard %}Wildcard{% elif p.form %}{{ p|formlabel }}{% else %}{{ p.category|catlabel }}{% endif %}</span><span class="dot"></span><span>{{ p.source }}</span>{% if p.form and p|datelabel %}<span class="dot"></span><span>{{ p|datelabel }}</span>{% endif %}
       </div>
       <h3><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.title }}</a></h3>
       {% if p.why_it_matters %}<p class="why">{{ p.why_it_matters }}</p>{% endif %}
@@ -32,6 +34,7 @@
       </div>
     </article>
     {% endfor %}
+    {% endif %}{% endfor %}
   </section>
 {% endfor %}
 

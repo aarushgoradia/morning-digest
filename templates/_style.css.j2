@@ -74,6 +74,44 @@
     text-align: center; margin: 28px auto 8px; max-width: 34em;
   }
 
+  /* ── Tabs: the two editions ───────────────── */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 30px; border-bottom: 1px solid var(--rule-strong); }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 12px 8px 13px; margin-bottom: -1px; background: none; cursor: pointer; color: var(--ink-3);
+    border: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; transition: color .15s, border-color .15s;
+  }
+  .tab-name { font-family: var(--serif); font-size: clamp(24px, 4.6vw, 31px); font-weight: 500; letter-spacing: -.012em; line-height: 1.1; }
+  .tab-meta { font-family: var(--sans); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .tab-done { color: var(--up); }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .tab[aria-selected="true"] .tab-name { font-style: italic; }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .panel[hidden] { display: none; }
+  .panel .picks { margin-top: 6px; }
+
+  /* ── Literary tab: a quieter page. No numbers, wider measure, the piece's year in view ── */
+  .epigraph { font-style: italic; color: var(--ink-3); font-size: 17px; text-align: center; margin: 26px auto 0; max-width: 30em; }
+  .pick.lit { display: block; padding: 26px 0 26px; }
+  .pick.lit h2 { font-size: clamp(24px, 3.8vw, 30px); }
+  .pick.lit .why { font-size: 19px; line-height: 1.55; }
+  .pick.lit.featured {
+    background: var(--card); border: 1px solid var(--rule); border-radius: 14px;
+    box-shadow: var(--shadow); padding: 30px 30px 26px; margin-top: 18px;
+  }
+  .pick.lit.featured h2 { font-size: clamp(28px, 4.6vw, 38px); line-height: 1.12; }
+  .pick.lit.earlier .why { font-size: 17px; }
+  .pick.lit.earlier h2 { font-size: clamp(21px, 3.2vw, 24px); }
+  .panel .wild-head + .pick.lit { padding-top: 20px; }
+  .panel .wild-head + .pick.lit.featured { padding-top: 30px; }
+  .kicker .when { font-variant-numeric: lining-nums; letter-spacing: .04em; }
+  .access { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--rule); font-size: 12px; white-space: nowrap; }
+  .access-free { color: var(--up); border-color: var(--up); }
+  .access-paid { color: var(--down); border-color: var(--down); }
+  .shelf-sub.center { text-align: center; }
+  @media (max-width: 560px) { .pick.lit.featured { padding: 22px 18px; } }
+
   /* ── Picks ────────────────────────────────── */
   .picks { list-style: none; margin: 28px 0 0; padding: 0; }
   .pick {
@@ -246,6 +284,8 @@
   .shelf-empty { font-style: italic; color: var(--ink-3); padding: 22px 0; margin: 0; }
 
   /* ── Archive ── */
+  .day .side { font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 22px 0 0; }
+  .day .side + .item { padding-top: 14px; }
   .day .item:last-child { border-bottom: 0; }
   .sendbar button[hidden] { display: none; }
   @media (max-width: 560px) { .lib .txt { display: none; } .lib { padding: 0 10px; } }

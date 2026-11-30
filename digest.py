@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Morning digest: fetch feeds, rank with an LLM against taste.md, render public/index.html.
 
+Two editions a day, shown as two tabs. STEM: five fresh picks. Literary: about seven pieces of
+any age, drawn from new issues and from magazine archives, chosen for the writing.
+
 Usage:
     python digest.py            # normal run (uses ANTHROPIC_API_KEY if set, writes state/)
     python digest.py --no-llm   # force the chronological fallback
@@ -16,6 +19,7 @@ import html
 import json
 import logging
 import os
+import random
 import re
 import sys
 import time
@@ -48,7 +52,15 @@ EXPANDED_LOOKBACK_HOURS = 24 * 7  # used when the normal window is thin
 MIN_CANDIDATES = 15
 MAX_CANDIDATES = 500
 MAX_PER_SOURCE = 5  # newest N per source, so busy feeds can't crowd out quiet ones
-TOP_N = 5
+TOP_N = 5  # STEM picks per day
+LITERARY_N = 7  # Literary picks per day (fewer if the day doesn't earn seven)
+LITERARY_SHORTLIST_N = 24
+LITERARY_WINDOW_DAYS = 45  # "new" on the Literary tab; anything older counts as archive
+LITERARY_MAX_NEW = 320  # candidates shown to the first-pass editor
+LITERARY_MAX_OLD = 280
+ARCHIVE_YEARS = 3  # a pick this old or older is shelved under "From the Archives"
+SHELF_DAYS = 21  # earlier Literary picks stay on the page this long, until rated or saved
+SHELF_MAX = 6
 SHORTLIST_N = 14  # first pass keeps this many; their full text is read before the final pick
 FULL_TEXT_WORDS = 1500  # how much of each shortlisted article the final pass reads
 WORDS_PER_MINUTE = 238
@@ -88,6 +100,7 @@ def http_get(url: str, timeout: int = 15, headers: dict | None = None) -> bytes:
     # retry once as a plain, honest bot.
     # A 429 (rate limit) gets two more tries after a pause.
     attempts = [BROWSER_HEADERS, {"User-Agent": USER_AGENT}]
+    url = urllib.parse.quote(url, safe=":/?&=%#+,;@~!$'()*[]")  # accented letters in a path
     waits = [5, 15]
     i = 0
     while True:
@@ -110,6 +123,8 @@ def check_feeds(feeds: list[dict]) -> int:
     """Fetch every source once and report which ones work from this machine."""
     def probe(feed):
         try:
+            if feed.get("type") == "archive":
+                return feed, len(fetch_archive_source(feed)), ""
             return feed, len(fetch_page_source(feed) if feed.get("type") == "page"
                              else parse_feed(feed, http_get(feed["url"]))), ""
         except Exception as exc:
@@ -151,12 +166,65 @@ def latest_vote_per_article(feedback: list[dict]) -> list[dict]:
     return [f for f in feedback if latest[f["url"]] is f]
 
 
+# --------------------------------------------------------------------------- sections
+
+# The digest is two separate editions, one per tab. A source belongs to one of them, by its
+# category (or an explicit `section:` in feeds.yaml), and each edition is ranked on its own.
+STEM_CATEGORIES = {"hardware", "systems", "ai-ml", "robotics", "math-physics", "explainers", "science-essays"}
+
+SECTIONS = {
+    "stem": {
+        "label": "STEM",
+        "n": TOP_N,
+        "shortlist_n": SHORTLIST_N,
+        "scope": "This is the STEM edition: science, engineering, mathematics and technology. A separate "
+                 "edition covers literature and the humanities, so leave essays, criticism, history and fiction to it.",
+        "fields": "AI/ML, chips & computer architecture, systems, robotics & RL, math, physics",
+        "mix": "Each of the {core} interest picks should come from a DIFFERENT field where the day allows "
+               "({fields}), and never more than 2 from one field.",
+        "wildcard": "the single best science or engineering piece from OUTSIDE those fields (biology, "
+                    "medicine, chemistry, energy, materials, earth and space, how something is built)",
+        "shortlist": "the best 2-3 from each of: AI/ML; chips, computer architecture & systems; robotics & RL; "
+                     "math & physics. Add 3 wildcard contenders from other sciences and engineering.",
+        "wild_note": "Outside your usual fields: the best science or engineering piece today that you "
+                     "probably wouldn't have gone looking for.",
+    },
+    "literary": {
+        "label": "Literary",
+        "n": LITERARY_N,
+        "shortlist_n": LITERARY_SHORTLIST_N,
+        "wild_note": "Something unexpected.",
+    },
+}
+
+# Where a Literary pick sits on the page, in order.
+SHELVES = [("featured", "Editor's pick"), ("essays", "Essays & Ideas"), ("criticism", "Criticism"),
+           ("fiction", "Fiction & Poetry"), ("archives", "From the Archives"), ("wildcard", "Something Unexpected")]
+FORMS = {"essay": "Essay", "criticism": "Criticism", "review": "Review-essay", "fiction": "Fiction",
+         "poetry": "Poetry", "interview": "Interview", "reportage": "Reportage", "memoir": "Memoir",
+         "history": "History", "philosophy": "Philosophy", "other": "Miscellany"}
+FORM_SHELF = {"criticism": "criticism", "review": "criticism", "interview": "criticism",
+              "fiction": "fiction", "poetry": "fiction"}
+# How a reader gets at a source. Set per source in feeds.yaml; unknown sources show nothing.
+ACCESS = {"free": "Free", "limited": "Some free articles", "library": "Princeton library", "paid": "Subscription"}
+
+
+def feed_section(feed: dict) -> str:
+    section = feed.get("section")
+    return section if section in SECTIONS else "stem" if feed.get("category") in STEM_CATEGORIES else "literary"
+
+
+def pick_section(p: dict) -> str:
+    """Section of a pick. Archive entries from before the split have none, so go by category."""
+    return p["section"] if p.get("section") in SECTIONS else feed_section(p)
+
+
 # --------------------------------------------------------------------------- feeds
 
 def load_feeds(path: Path = ROOT / "feeds.yaml") -> list[dict]:
     data = yaml.safe_load(path.read_text()) or {}
     feeds = data.get("feeds", data if isinstance(data, list) else [])
-    return [f for f in feeds if f.get("name") and f.get("url")]
+    return [{**f, "section": feed_section(f)} for f in feeds if f.get("name") and f.get("url")]
 
 
 def entry_datetime(entry) -> dt.datetime | None:
@@ -189,9 +257,11 @@ def parse_feed(feed: dict, raw: bytes) -> list[dict]:
         items.append({
             "title": strip_html(e.get("title", "")) or "(untitled)",
             "url": link,
-            "source": feed["name"],
+            "source": feed.get("source") or feed["name"],
             "category": feed.get("category", ""),
-            "author": strip_html(e.get("author", "")),
+            "access": feed.get("access", ""),
+            **({"follow": True} if feed.get("follow") else {}),
+            "author": clean_author(strip_html(e.get("author", "")), feed.get("source") or feed["name"]),
             "published": published.isoformat(),
             "summary": summary or full[:1000],
             # Full-text word count when the feed ships content:encoded (0 = unknown).
@@ -220,6 +290,7 @@ def scrape_post(url: str) -> dict:
     m = re.search(r"(?is)<article.*?</article>", page)
     return {
         "title": title,
+        "site": meta_tag(page, "og:site_name", "application-name"),
         "summary": meta_tag(page, "og:description", "description", "twitter:description"),
         "author": meta_tag(page, "author", "article:author"),
         "published": published,
@@ -232,29 +303,156 @@ PAGE_CACHE: dict[str, dict] = {}
 EPOCH = dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc)
 
 
+# Hosts a curator's page links to that are never the piece itself.
+NOT_ARTICLES = re.compile(r"(?:^|\.)(?:twitter|x|facebook|instagram|youtube|linkedin|tumblr|threads|bsky|mastodon|"
+                          r"google|apple|amazon|bookshop|spotify|substack|wordpress|automattic|newspack|ghost|"
+                          r"wikipedia|wikimedia|archive|t|bit|mailchi|patreon|paypal)\.[a-z.]+$|^mastodon\.|^amzn\.")
+
+
+def page_links(base: str, page: str, pattern: str, external: bool = False) -> list[tuple[str, str]]:
+    """(url, link text) for the links on a page that look like articles: on the same site and
+    matching `pattern`, or, for a curator (external), on any other site."""
+    rx = re.compile(pattern or ".")
+    host = urllib.parse.urlparse(base).netloc
+    out: dict[str, str] = {}
+    for m in re.finditer(r'''(?is)<a\b[^>]*?href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>''', page):
+        url = urllib.parse.urljoin(base, html.unescape(m.group(1)).strip())
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or url.rstrip("/") == base.rstrip("/"):
+            continue
+        if external:
+            if parsed.netloc == host or NOT_ARTICLES.search(parsed.netloc) or len(parsed.path) < 12:
+                continue
+        elif parsed.netloc != host or not rx.search(parsed.path):
+            continue
+        text = strip_html(m.group(2))
+        if url not in out or len(text) > len(out[url]):
+            out[url] = text
+    return list(out.items())
+
+
+def clean_title(title: str, source: str = "") -> str:
+    """Drop the site name that pages tack onto their titles ("... | Aeon Essays")."""
+    for sep in (" | ", " – ", " — ", " - ", " · "):
+        head, _, tail = title.rpartition(sep)
+        if head and (len(tail) <= 30 and (sep == " | " or tail.lower().removeprefix("the ") in source.lower())):
+            return head.strip()
+    return title.strip()
+
+
+def clean_author(author: str, source: str = "") -> str:
+    """Feeds often put the site, "Editor" or a no-reply address where the writer should be."""
+    author = re.sub(r"\s*\(?\S+@\S+\)?", "", author or "").strip(" ,")
+    if author.startswith("http") or author.lower() in ("editor", "editors", "admin", "staff", "the editors", "unknown"):
+        return ""
+    plain = lambda t: re.sub(r"[^a-z]", "", t.lower().removeprefix("the "))
+    return "" if plain(author) and (plain(author) in plain(source) or plain(source) in plain(author)) else author
+
+
+# Magazines that fold the writer's name into the page title, each in its own way.
+BYLINE_IN_TITLE = {
+    "London Review of Books": re.compile(r"^(?P<author>[^·]{3,60}) · (?P<title>.+)$"),
+    "Harper's Magazine": re.compile(r"^(?P<title>.+?),? by (?P<author>[^,]{3,60})$"),
+    "The Paris Review": re.compile(r"^(?P<title>.+?) by (?P<author>[A-Z][^,]{2,60}?)(?:, translated by .+)?$"),
+}
+
+
+def split_byline(c: dict) -> None:
+    m = BYLINE_IN_TITLE.get(c["source"], re.compile("$^")).match(c["title"])
+    if m:
+        c["title"] = m["title"].strip()
+        c["author"] = c.get("author") or m["author"].strip()
+
+
+def site_name(url: str) -> str:
+    return urllib.parse.urlparse(url).netloc.removeprefix("www.")
+
+
+def year_iso(year: int) -> str:
+    return f"{year:04d}-01-01T00:00:00+00:00"
+
+
+def fill_template(feed: dict, rng: random.Random) -> str:
+    """One random page of an archive: {a}/{b} from `ranges`, or {yyyy}/{mm}/{dd} from `dates`."""
+    vals = {k: rng.randint(int(lo), int(hi)) for k, (lo, hi) in (feed.get("ranges") or {}).items()}
+    if feed.get("dates"):
+        d = feed["dates"]
+        start, end = dt.date(int(d.get("from", 1950)), 1, 1), today_et().date() - dt.timedelta(days=200)
+        day = start + dt.timedelta(days=rng.randrange((end - start).days))
+        if "weekday" in d:
+            day -= dt.timedelta(days=(day.weekday() - int(d["weekday"])) % 7)
+        vals.update(yyyy=f"{day.year}", mm=f"{day.month:02d}", dd=f"{day.day:02d}")
+    return feed["url"].format(**vals)
+
+
+def fetch_archive_source(feed: dict, rng: random.Random | None = None) -> list[dict]:
+    """A magazine's back catalogue: open a few random back issues (or random pages of a paged
+    feed) each day and offer what's in them. Different pages every day, so over time the whole
+    archive passes in front of the editor."""
+    rng = rng or random.Random(f"{today_et():%Y-%m-%d}:{feed['name']}")
+    source = feed.get("source") or feed["name"]
+    year_rx = re.compile(feed.get("year_regex") or r"/((?:18|19|20)\d\d)/")
+    items = []
+    for _ in range(int(feed.get("sample", 2))):
+        url = fill_template(feed, rng)
+        try:
+            raw = http_get(url)
+            if feed.get("via_pattern"):  # an index of issues: step into one of them
+                hops = [u for u, _ in page_links(url, raw.decode("utf-8", "ignore"), feed["via_pattern"])]
+                if not hops:
+                    continue
+                url = rng.choice(hops)
+                raw = http_get(url)
+        except Exception as exc:
+            log.info("archive page skipped: %s (%s)", url, str(exc)[:60])
+            continue
+        head = raw[:800].lower()
+        if b"<rss" in head or b"<feed" in head or b"<rdf" in head:
+            found = parse_feed(feed, raw)
+        else:
+            found = []
+            external = bool(feed.get("external"))  # a curator's list: the pieces live on other sites
+            for link, text in page_links(url, raw.decode("utf-8", "ignore"), feed.get("link_pattern", "."), external):
+                m = None if external else year_rx.search(link)
+                year = int(m.group(1)) + int(feed.get("year_offset", 0)) if m else None
+                slug = link.rstrip("/").rsplit("/", 1)[-1].rsplit(".", 1)[0].replace("-", " ")
+                found.append({
+                    "title": text[:200] or slug.title(), "url": link,
+                    "source": site_name(link) if external else source, **({"via": feed["name"]} if external else {}),
+                    "category": feed.get("category", ""), "access": feed.get("access", ""), "author": "",
+                    "published": year_iso(year) if year else "", "year_only": True,
+                    "summary": "", "words": 0, "crawled": True,
+                })
+        rng.shuffle(found)
+        items += found[: int(feed.get("max_items", 8))]
+    for i in items:
+        i["archive"] = i["back_issue"] = True
+    return items
+
+
 def fetch_page_source(feed: dict) -> list[dict]:
-    """For blogs with no usable RSS: find post links on the index page and scrape each new one once."""
+    """For blogs with no usable RSS: find post links on the index page and scrape each new one once.
+    With `external: true` the page is a curator's (Arts & Letters Daily): the links lead to other
+    publications, and each piece is credited to the site it is on."""
     base = feed["url"]
     page = http_get(base).decode("utf-8", "ignore")
-    pattern = re.compile(feed.get("link_pattern", "."))
-    host = urllib.parse.urlparse(base).netloc
-    links: list[str] = []
-    for href in re.findall(r'href=["\']([^"\'#]+)', page):
-        url = urllib.parse.urljoin(base, html.unescape(href))
-        parsed = urllib.parse.urlparse(url)
-        if parsed.netloc == host and pattern.search(parsed.path) and url.rstrip("/") != base.rstrip("/") and url not in links:
-            links.append(url)
+    external = bool(feed.get("external"))
+    links = [u for u, _ in page_links(base, page, feed.get("link_pattern", "."), external=external)]
 
     known = PAGE_CACHE.setdefault(base, {})
     first_crawl = not known
     items = []
     for url in links[:40]:
         meta = known.get(url)
+        if meta and meta.get("skip"):
+            continue
         if meta is None:
             try:
                 meta = scrape_post(url)
             except Exception as exc:
                 log.warning("couldn't scrape %s (%s)", url, exc)
+                if external:  # a site that refuses us today will refuse us tomorrow; don't ask again
+                    known[url] = {"skip": True}
                 continue
             published = None
             if meta["published"]:
@@ -267,9 +465,12 @@ def fetch_page_source(feed: dict) -> list[dict]:
             # first crawl, so adding a blog doesn't dump its whole back catalog on you.
             meta["published"] = (published or (EPOCH if first_crawl else now_utc())).isoformat()
             known[url] = meta
+        source = (meta.get("site") or site_name(url)) if external else feed.get("source") or feed["name"]
         items.append({
-            "title": meta["title"], "url": url, "source": feed["name"],
-            "category": feed.get("category", ""), "author": meta.get("author", ""),
+            "title": clean_title(meta["title"], source), "url": url, "source": source,
+            **({"via": feed["name"]} if external else {}),
+            "category": feed.get("category", ""), "access": feed.get("access", ""),
+            "author": clean_author(meta.get("author", ""), source),
             "published": meta["published"], "summary": meta.get("summary", ""), "words": meta.get("words", 0),
         })
     return items
@@ -279,6 +480,8 @@ def fetch_feed(feed: dict) -> list[dict]:
     try:
         if feed.get("type") == "page":
             return fetch_page_source(feed)
+        if feed.get("type") == "archive":
+            return fetch_archive_source(feed)
         return parse_feed(feed, http_get(feed["url"]))
     except Exception as exc:  # one bad feed shouldn't sink the digest
         log.warning("feed failed: %s (%s)", feed["name"], exc)
@@ -296,9 +499,15 @@ def gather_candidates(feeds: list[dict], seen: dict, fetcher=fetch_feed) -> tupl
         urls.add(item["url"])
         unseen.append(item)
 
+    # Magazines that publish a whole issue at once (LRB, NYRB) set window_days, so the issue
+    # stays eligible until the next one instead of vanishing after two days.
+    by_name = {f.get("source") or f["name"]: f for f in feeds}
+    own_hours = lambda i: 24 * by_name.get(i["source"], {}).get("window_days", 0)
+
     def within(hours):
-        cutoff = now_utc() - dt.timedelta(hours=hours)
-        return [i for i in unseen if dt.datetime.fromisoformat(i["published"]) >= cutoff]
+        now = now_utc()
+        return [i for i in unseen if dt.datetime.fromisoformat(i["published"])
+                >= now - dt.timedelta(hours=max(hours, own_hours(i)))]
 
     window = LOOKBACK_HOURS
     candidates = within(window)
@@ -310,11 +519,53 @@ def gather_candidates(feeds: list[dict], seen: dict, fetcher=fetch_feed) -> tupl
     capped = []
     for c in candidates:
         per_source[c["source"]] = per_source.get(c["source"], 0) + 1
-        if per_source[c["source"]] <= MAX_PER_SOURCE:
+        if per_source[c["source"]] <= by_name.get(c["source"], {}).get("max_items", MAX_PER_SOURCE):
             capped.append(c)
     candidates = capped
     log.info("%d items fetched, %d candidates in last %dh", len(all_items), len(candidates), window)
     return candidates[:MAX_CANDIDATES], window
+
+
+def gather_literary(feeds: list[dict], seen: dict, fetcher=fetch_feed) -> list[dict]:
+    """Candidates for the Literary tab, where age doesn't count against a piece.
+
+    Two pools: what the magazines published lately, and whatever today's dip into their
+    archives turned up (plus older items still sitting in the feeds). Each is sampled at
+    random rather than newest-first, a few per source, so no magazine or month dominates."""
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        all_items = [i for items in pool.map(fetcher, feeds) for i in items]
+    host_access = {site_name(f["url"]): f["access"] for f in feeds if f.get("access")}
+    windows = {f.get("source") or f["name"]: f.get("window_days", LITERARY_WINDOW_DAYS) for f in feeds}
+    caps = {f.get("source") or f["name"]: f.get("max_items", 6) for f in feeds if f.get("type") != "archive"}
+    now, rng = now_utc(), random.Random(f"{today_et():%Y-%m-%d}")
+    rng.shuffle(all_items)
+
+    new, old, stale, urls, per_source = [], [], [], set(), {}
+    for item in all_items:
+        if item["url"] in seen or item["url"] in urls:
+            continue
+        urls.add(item["url"])
+        item["access"] = item.get("access") or host_access.get(site_name(item["url"]), "")
+        if item["published"] == EPOCH.isoformat():  # a page-type source's undated back catalogue
+            item["published"] = ""
+        fresh = bool(item["published"]) and not item.get("archive") and (
+            dt.datetime.fromisoformat(item["published"]) >= now - dt.timedelta(days=windows.get(item["source"], LITERARY_WINDOW_DAYS)))
+        if not fresh:
+            item["archive"] = True
+        # Three pools: new pieces, back issues we went looking for, and older items that
+        # just happen to still be in a feed (allowed in, but only a couple per source).
+        kind = "new" if fresh else "back" if item.pop("back_issue", False) else "stale"
+        key = (item["source"], kind)
+        per_source[key] = per_source.get(key, 0) + 1
+        if per_source[key] <= {"new": caps.get(item["source"], 6), "back": 12, "stale": 2}[kind]:
+            {"new": new, "back": old, "stale": stale}[kind].append(item)
+    new = new[:LITERARY_MAX_NEW]
+    old = old[:LITERARY_MAX_OLD - 40] + stale[:max(40, LITERARY_MAX_OLD - len(old))]
+    old = old[:LITERARY_MAX_OLD]
+    candidates = new + old
+    log.info("%d items fetched, %d literary candidates (%d recent, %d from archives)",
+             len(all_items), len(candidates), len(new), len(old))
+    return candidates
 
 
 # --------------------------------------------------------------------------- feedback
@@ -452,7 +703,7 @@ def format_feedback_examples(feedback: list[dict], limit: int = 25) -> str:
 
 STANDARDS = """Judge every candidate on:
 - Technical depth or intellectual depth: does it actually explain, argue, or show something?
-- Novel insight: would a well-read engineer learn something they don't already know?
+- Novel insight: would a well-read, curious reader learn something they don't already know?
 - Quality of writing: a strong voice and a real idea beat a competent summary.
 
 Strictly reject: product announcements and launches, funding/earnings news, superficial AI hype, \
@@ -466,24 +717,22 @@ lecture). Candidates the system suspects of this carry a "series:" line. Only pi
 clearly the first part or plainly self-contained.
 """
 
-STEM_FIELDS = "AI/ML, chips & computer architecture, systems, robotics & RL, math, physics"
-
 EDITOR_INSTRUCTIONS = """You are the editor of a one-reader morning digest. Your job is to pick the \
 {n} pieces most worth this reader's time today from the candidates below. Where a candidate has a \
 "text:" field it is the opening of the article itself (possibly cut short, or cut off by a \
 paywall); read it and judge the real piece.
 
-{standards}
-Pick exactly {n}: {core} that fit the reader's interests, plus exactly 1 WILDCARD — the single best \
-piece from OUTSIDE their stated interests (any field, any style) that they'd likely never have \
-looked for but would be glad they read. Mark it wildcard=true. Favor depth over recency.
+{scope}
 
-The mix of the {core} interest picks matters. The reader wants both sides every day:
-- 2 or 3 STEM pieces, each from a DIFFERENT field ({stem}).
-- at least 1 from the humanities side: an essay, literary piece, short fiction or narrative history.
-Rotate the STEM fields: if <recent_picks> shows a field hasn't appeared for a few days and it has \
-a worthy candidate today, prefer it over a field that ran yesterday. Quality still rules: never \
-fill a slot with a weak piece just to cover a field. Never pick two pieces from the same source.
+{standards}
+Pick exactly {n}: {core} that fit the reader's interests, plus exactly 1 WILDCARD — {wildcard} \
+that they'd likely never have looked for but would be glad they read. Mark it wildcard=true. \
+Favor depth over recency.
+
+The mix matters. {mix}
+Rotate: if <recent_picks> shows a field hasn't appeared for a few days and it has a worthy \
+candidate today, prefer it over one that ran yesterday. Quality still rules: never fill a slot \
+with a weak piece just to cover a field. Never pick two pieces from the same source.
 
 For each pick, write why_it_matters: ONE line (max ~25 words) — the concrete reason to read it, \
 naming the key idea or takeaway. No hype words, no "this article".
@@ -497,20 +746,130 @@ wildcard last.
 
 SHORTLIST_INSTRUCTIONS = """You are the first-pass editor of a one-reader morning digest. From the \
 candidates below, choose the {m} that most deserve a full read by the final editor, who will read \
-each one's text and pick {n} (2-3 STEM pieces from different fields, at least 1 humanities piece, \
-and 1 wildcard from outside the reader's interests). You only see excerpts, so keep anything that \
-might be excellent and drop anything that is clearly not.
+each one's text and pick {n} ({core} spread across the reader's fields, and 1 wildcard from outside \
+them). You only see excerpts, so keep anything that might be excellent and drop anything that is \
+clearly not.
+
+{scope}
 
 {standards}
-Cover the range rather than stacking one topic. Where worthy candidates exist, include the best \
-2 from each of: AI/ML; chips, computer architecture & systems; robotics & RL; math & physics; \
-essays, literary writing & fiction; narrative history. Add 2-3 wildcard contenders from outside \
-all of those. At most 2 from any one source. Return candidate ids, best first.
+Cover the range rather than stacking one topic. Where worthy candidates exist, include \
+{shortlist} At most 2 from any one source. Return candidate ids, best first.
 
 <reader_taste>
 {taste}
 </reader_taste>
 {learned}{examples}{sources}{recent}"""
+
+LITERARY_STANDARDS = """The one question: is this a remarkable piece of writing that a curious, thoughtful \
+reader would be delighted to discover?
+
+Prize: prose that is a pleasure in itself and a voice that could be no one else's; originality of \
+thought; substance and depth; literary or artistic merit; staying power; the capacity to start a \
+train of thought; and bringing the reader something genuinely new to them.
+Pass over: news coverage and commentary on the week's events, shallow opinion, clickbait, book \
+announcements and publicity, listicles, "best of" roundups, plot-summary reviews, podcast and event \
+notices, and anything whose only claim is that it is recent, popular or by someone famous. Prestige \
+is not quality: a wonderful essay from an obscure magazine beats a routine one from a great one.
+
+AGE IS NOT A FACTOR. An essay from 1985 or a story from 1962 competes on equal terms with one \
+published this week. Never prefer a piece because it is new; never mark one down because it is old. \
+Candidates marked "archive: yes" came from a magazine's back issues.
+
+Three kinds of writing matter about equally, and none may crowd out the others:
+A. Essays, ideas and long-form nonfiction: philosophy and the history of ideas; history, society \
+and culture; art, music, cinema, architecture; personal essays and memoir; narrative reportage; now \
+and then science or mathematics seen through a humanist's eyes.
+B. Criticism: writing about novels, poems, plays and their authors; review-essays that use a book \
+as the start of an argument of their own; literary history; essays on language, style and form; \
+interviews with writers about how they work.
+C. Fiction and poetry themselves: short stories, self-contained excerpts, poems old and new, \
+experimental work, literature in translation, unknown writers alongside famous ones.
+
+Wander. The pieces need not connect, and odd neighbours are welcome: a philosophy of friendship \
+beside a Japanese short story beside a poem beside something on a forgotten movement. Range across \
+subjects, countries and traditions, periods and forms. The reader is an engineer; do NOT cater to \
+that, and do not chase what they have liked before. The point is what they didn't know to look for.
+"""
+
+LITERARY_EDITOR = """You are the literary editor of a one-reader daily: the friend who reads \
+everything and now and then says, "I came across something extraordinary. You really ought to read \
+this." From the candidates below, choose up to {n} pieces. Fewer is fine, and better than padding. \
+Each candidate's "text:" is the opening of the piece itself (possibly cut off by length or a paywall). \
+Judge the writing you can actually see.
+
+{standards}
+The mix for today, as a guide and not a quota:
+- at least 2 pieces of fiction or poetry when there are worthy ones (C must not be squeezed out),
+- 1 or 2 pieces of criticism, the rest essays and nonfiction,
+- at least 2 pieces from the archives (archive: yes) when they deserve it; more is welcome,
+- exactly 1 WILDCARD (wildcard=true): the strangest, most beautiful or most provoking thing here, \
+the one nobody would have predicted,
+- exactly 1 FEATURED piece (featured=true): the one you would press on the reader first.
+No two picks by the same author or from the same publication. Don't repeat an author, subject or \
+publication that <recent_picks> shows ran in the last few days. Where two pieces are equally good, \
+prefer the one the reader can open: access "free" over "limited" over "library" or "paid". An \
+exceptional paywalled piece still belongs.
+
+For each pick:
+- form: what it is (essay, criticism, review, fiction, poetry, interview, reportage, memoir, \
+history, philosophy, other).
+- why_it_matters: an editor's introduction of two or three sentences, 55 words at most. Its job is \
+to make the reader want to open the piece, not to stand in for it. Say what kind of thing this is \
+and what is alive in it: the voice, the angle, the surprise. No summary, no list of takeaways, no \
+spoilers for fiction, no adjectives like "stunning" or "must-read". Write ONLY from the text you \
+were given. If you were shown just an opening, describe the opening and the manner, and do not guess \
+where the piece goes. Never state a fact about the piece that isn't in front of you.
+- score 1-10: how hard you'd press it on the reader.
+Order picks with the featured one first and the wildcard last.
+
+<editorial_brief>
+{taste}
+</editorial_brief>
+{examples}{recent}"""
+
+LITERARY_SHORTLIST = """You are the first reader for the literary editor of a one-reader daily. \
+From the candidates below, choose the {m} most worth the editor's time. The editor will read the \
+opening of each and keep up to {n}. You see only a title, an author, a publication, a year and \
+sometimes an excerpt, so use what you know of the writer and the magazine, keep anything that might \
+be extraordinary, and take chances on names you don't recognise.
+
+{standards}
+Make the shortlist wide: roughly a third fiction and poetry, a third criticism (including writers' \
+interviews), a third essays and nonfiction. At least a third of it from the archives (archive: yes), \
+across different decades. Include a few true long shots. At most 2 from any one publication, and \
+no two by the same author. Skip tables of contents, letters pages, mastheads, contributor notes, \
+advertisements and anything that is plainly not a piece of writing. Return candidate ids, best first.
+
+<editorial_brief>
+{taste}
+</editorial_brief>
+{examples}{recent}"""
+
+LITERARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "picks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "score": {"type": "integer"},
+                    "form": {"type": "string", "enum": list(FORMS)},
+                    "why_it_matters": {"type": "string"},
+                    "featured": {"type": "boolean"},
+                    "wildcard": {"type": "boolean"},
+                },
+                "required": ["id", "score", "form", "why_it_matters", "featured", "wildcard"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["picks"],
+    "additionalProperties": False,
+}
+SECTIONS["literary"].update(schema=LITERARY_SCHEMA, editor=LITERARY_EDITOR, first_pass=LITERARY_SHORTLIST)
 
 SHORTLIST_SCHEMA = {
     "type": "object",
@@ -543,7 +902,7 @@ OUTPUT_SCHEMA = {
 
 
 def build_system_prompt(taste: str, learned: str, feedback: list[dict], library: dict | None = None,
-                        recent: str = "", shortlist: bool = False) -> str:
+                        recent: str = "", shortlist: bool = False, section: str = "stem") -> str:
     learned_block = f"\n<learned_from_feedback>\n{learned.strip()}\n</learned_from_feedback>\n" if learned.strip() else ""
     examples = "\n".join(x for x in (format_feedback_examples(feedback), format_library_examples(library or {})) if x)
     examples_block = (
@@ -560,31 +919,49 @@ def build_system_prompt(taste: str, learned: str, feedback: list[dict], library:
         "\n<recent_picks>\nWhat ran in the last few days, so today's mix can differ.\n"
         f"{recent.strip()}\n</recent_picks>\n" if recent.strip() else ""
     )
+    sec = SECTIONS[section]
+    if "editor" in sec:  # the Literary tab has its own editor, and deliberately little personalisation
+        examples_block = (
+            "\n<recent_reactions>\nHow the reader reacted to earlier picks. Use this with a light hand: "
+            "it shows where the bar is (what they found shallow or badly written), not which subjects to "
+            f"repeat. Do not narrow the selection toward what they liked.\n{examples}\n</recent_reactions>\n"
+            if examples else "")
+        return (sec["first_pass"] if shortlist else sec["editor"]).format(
+            n=sec["n"], m=sec["shortlist_n"], standards=LITERARY_STANDARDS, taste=taste.strip(),
+            examples=examples_block, recent=recent_block)
     template = SHORTLIST_INSTRUCTIONS if shortlist else EDITOR_INSTRUCTIONS
     return template.format(
-        n=TOP_N, core=TOP_N - 1, m=SHORTLIST_N, stem=STEM_FIELDS, standards=STANDARDS, taste=taste.strip(),
+        n=TOP_N, core=TOP_N - 1, m=SHORTLIST_N, standards=STANDARDS, taste=taste.strip(),
+        scope=sec["scope"], wildcard=sec["wildcard"], shortlist=sec["shortlist"],
+        mix=sec["mix"].format(core=TOP_N - 1, fields=sec["fields"]),
         learned=learned_block, examples=examples_block, sources=sources_block, recent=recent_block,
     )
 
 
-def build_user_prompt(candidates: list[dict], shortlist: bool = False) -> str:
+def build_user_prompt(candidates: list[dict], shortlist: bool = False, section: str = "stem") -> str:
+    sec = SECTIONS[section]
     rows = []
     for i, c in enumerate(candidates):
         length = f"~{c['words']} words" if c["words"] else "length unknown"
-        body = f"text: {c['text']}" if c.get("text") else f"excerpt: {c['summary'][:600]}"
+        # the Literary first pass sees ~600 candidates, so each gets a shorter excerpt
+        cut = 300 if shortlist and "editor" in sec else 600
+        body = f"text: {c['text']}" if c.get("text") else f"excerpt: {c['summary'][:cut] or '(none)'}"
+        when = c["published"][:4] if c.get("year_only") else c["published"][:10]
+        extra = "".join(f"{k}: {v}\n" for k, v in (
+            ("found via", c.get("via")), ("access", c.get("access")), ("archive", "yes" if c.get("archive") else "")) if v)
         rows.append(
             f'<candidate id="{i}">\n'
             f"title: {c['title']}\nsource: {c['source']} ({c['category'] or 'general'})\n"
-            f"author: {c['author'] or 'unknown'}\npublished: {c['published'][:10]}\n{length}\n"
+            f"author: {c['author'] or 'unknown'}\npublished: {when or 'unknown'}\n{length}\n{extra}"
             + ("series: looks like a later installment; needs earlier parts\n" if later_installment(c) else "") +
             f"{body}\n</candidate>"
         )
-    ask = (f"Return the ids of your {SHORTLIST_N} shortlisted candidates as JSON." if shortlist
-           else f"Return your {TOP_N} picks as JSON by candidate id.")
+    ask = (f"Return the ids of your {sec['shortlist_n']} shortlisted candidates as JSON." if shortlist
+           else f"Return your picks as JSON by candidate id ({'up to ' if 'editor' in sec else ''}{sec['n']}).")
     return f"{len(candidates)} candidates:\n\n" + "\n\n".join(rows) + f"\n\n{ask}"
 
 
-def validate_shortlist(raw: str, candidates: list[dict]) -> list[dict]:
+def validate_shortlist(raw: str, candidates: list[dict], limit: int = SHORTLIST_N + 4) -> list[dict]:
     out, used, per_source = [], set(), {}
     for idx in json.loads(raw).get("ids", []):
         if not isinstance(idx, int) or idx in used or not 0 <= idx < len(candidates):
@@ -594,17 +971,53 @@ def validate_shortlist(raw: str, candidates: list[dict]) -> list[dict]:
         per_source[c["source"]] = per_source.get(c["source"], 0) + 1
         if per_source[c["source"]] <= 2:
             out.append(c)
-    return out[:SHORTLIST_N + 4]
+    return out[:limit]
+
+
+# The link a curator's blurb gives to the piece itself ("Read the story").
+READ_LINK = re.compile(r"read (?:the|this) (?:story|essay|piece|article|interview|poem|excerpt|feature|profile|review)|read more at", re.I)
 
 
 def fetch_full_text(candidates: list[dict], fetch=http_get) -> None:
-    """Read the opening of each shortlisted article, so the final pick judges the piece, not its blurb."""
+    """Read the opening of each shortlisted article, so the final pick judges the piece, not its blurb.
+
+    For pieces found by crawling an archive, this is also where the real title, author and date
+    come from (the page's own metadata), and it doubles as the check that the link is a real article."""
     def read(c):
         try:
             page = fetch(c["url"], timeout=12).decode("utf-8", "ignore")
+            if c.get("follow"):  # a curator's post about a piece published elsewhere: go to the original
+                target = next((u for u, text in page_links(c["url"], page, ".", external=True)
+                               if READ_LINK.search(text)), None)
+                if target:
+                    target = re.sub(r"[?&](?:src|utm_[a-z]+|ref)=[^&#]*", "", target)
+                    page = fetch(target, timeout=12).decode("utf-8", "ignore")
+                    meta_title = meta_tag(page, "og:title", "twitter:title")
+                    # the blurb's author and date are the curator's, not the piece's
+                    c.update(url=target, via=c["source"], access="", crawled=True, author="", published="",
+                             source=meta_tag(page, "og:site_name") or site_name(target))
+                    if meta_title:
+                        c["title"] = meta_title
         except Exception as exc:
             log.info("couldn't read %s (%s); judging it from its excerpt", c["url"], exc)
             return
+        if c.get("crawled"):
+            if c.get("via"):
+                c["source"] = meta_tag(page, "og:site_name") or c["source"]
+            title = meta_tag(page, "og:title", "twitter:title")
+            c["title"] = clean_title(title or c["title"], c["source"])
+            split_byline(c)
+            c["author"] = clean_author(c["author"] or meta_tag(page, "author", "article:author", "parsely-author", "dc.creator"),
+                                       c["source"])
+            c["summary"] = c["summary"] or meta_tag(page, "og:description", "description")
+            stamp = meta_tag(page, "article:published_time", "datePublished", "parsely-pub-date", "dc.date", "date")
+            try:
+                d = dateparser.parse(stamp) if stamp else None
+                if d and 1800 < d.year <= now_utc().year and (not c["published"] or int(c["published"][:4]) == d.year):
+                    c["published"] = (d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)).isoformat()
+                    c["year_only"] = False
+            except (ValueError, OverflowError):
+                pass
         m = re.search(r"(?is)<article.*?</article>", page)
         words = strip_html(m.group(0) if m else page).split()
         if len(words) >= 200:
@@ -652,7 +1065,7 @@ def call_llm(system: str, user: str, schema: dict | None = None) -> str:
     return next(b.text for b in resp.content if b.type == "text")
 
 
-def validate_picks(raw: str, candidates: list[dict]) -> list[dict]:
+def validate_picks(raw: str, candidates: list[dict], n: int = TOP_N) -> list[dict]:
     """Map the model's id-based picks back onto real candidates. Never trust model-written URLs."""
     data = json.loads(raw)
     picks, used, sources = [], set(), set()
@@ -673,51 +1086,69 @@ def validate_picks(raw: str, candidates: list[dict]) -> list[dict]:
             "score": max(1, min(10, int(p.get("score", 5)))),
             "why_it_matters": str(p.get("why_it_matters", "")).strip(),
             "wildcard": bool(p.get("wildcard")),
+            **({"form": p["form"] if p.get("form") in FORMS else "other", "featured": bool(p.get("featured"))}
+               if "form" in p else {}),
         })
     # Keep at most one wildcard, and put it last.
     wild = [p for p in picks if p["wildcard"]][:1]
     core = [p for p in picks if not p["wildcard"]]
     for p in core:
         p["wildcard"] = False
-    return (core[: TOP_N - len(wild)] + wild)[:TOP_N]
+    picks = (core[: n - len(wild)] + wild)[:n]
+    if any("featured" in p for p in picks):  # exactly one featured piece, never the wildcard
+        lead = next((p for p in picks if p.get("featured") and not p["wildcard"]), picks[0])
+        for p in picks:
+            p["featured"] = p is lead
+    return picks
+
+
+def readable(c: dict) -> bool:
+    """Enough of the piece in hand to introduce it honestly."""
+    return bool(c.get("text")) or word_count(c.get("summary", "")) >= 40
 
 
 def rank(candidates: list[dict], taste: str, learned: str, feedback: list[dict],
          use_llm: bool, llm=call_llm, library: dict | None = None,
-         recent: str = "", read_text=None) -> tuple[list[dict], str]:
+         recent: str = "", read_text=None, section: str = "stem") -> tuple[list[dict], str]:
     """Returns (picks, label describing how they were chosen).
 
     Two passes when read_text is given: shortlist from excerpts, then read the shortlisted
     articles and pick from those. If the first pass fails, it picks from excerpts alone."""
+    sec = SECTIONS[section]
+    n, m, literary = sec["n"], sec["shortlist_n"], "editor" in sec
+    schema = sec.get("schema", OUTPUT_SCHEMA)
+    prompt = lambda shortlist=False: build_system_prompt(taste, learned, feedback, library, recent,
+                                                         shortlist=shortlist, section=section)
     if use_llm and candidates:
         try:
             pool, how = candidates, ""
-            if read_text and len(candidates) > SHORTLIST_N:
+            if read_text and len(candidates) > m:
                 try:
-                    raw = llm(build_system_prompt(taste, learned, feedback, library, recent, shortlist=True),
-                              build_user_prompt(candidates, shortlist=True), SHORTLIST_SCHEMA)
-                    short = validate_shortlist(raw, candidates)
-                    if len(short) >= TOP_N:
+                    raw = llm(prompt(shortlist=True), build_user_prompt(candidates, True, section), SHORTLIST_SCHEMA)
+                    short = validate_shortlist(raw, candidates, m + 4)
+                    if len(short) >= n:
                         read_text(short)
-                        pool = short
                         n_read = sum(1 for c in short if c.get("text"))
                         how = f", which read {n_read} of {len(short)} shortlisted pieces"
+                        # The Literary editor may only introduce what it has actually read.
+                        pool = [c for c in short if readable(c)] if literary else short
                     else:
                         log.warning("shortlist too short (%d); picking from excerpts", len(short))
                 except Exception as exc:
                     log.warning("shortlist pass failed: %s; picking from excerpts", exc)
-            raw = llm(build_system_prompt(taste, learned, feedback, library, recent),
-                      build_user_prompt(pool), OUTPUT_SCHEMA)
-            picks = validate_picks(raw, pool)
+            if literary and pool is candidates:
+                pool = [c for c in candidates if readable(c)][:120]
+            raw = llm(prompt(), build_user_prompt(pool, False, section), schema)
+            picks = validate_picks(raw, pool, n)
             if picks:
-                if len(picks) < TOP_N:  # top up: shortlist first, then newest unpicked items
+                if len(picks) < n and not literary:  # top up: shortlist first, then newest unpicked items
                     picked = {p["url"] for p in picks}
                     taken = {p["source"] for p in picks}
                     rest = []
                     for c in pool + candidates:
                         if c["url"] not in picked and c["source"] not in taken and not later_installment(c):
                             picked.add(c["url"]); taken.add(c["source"]); rest.append(c)
-                    picks += fallback_picks(rest, TOP_N - len(picks))
+                    picks += fallback_picks(rest, n - len(picks))
                     picks.sort(key=lambda p: p["wildcard"])  # stable: wildcard stays last
                 for p in picks:
                     p.pop("text", None)
@@ -726,7 +1157,8 @@ def rank(candidates: list[dict], taste: str, learned: str, feedback: list[dict],
         except Exception as exc:
             log.warning("LLM ranking failed: %s; falling back", exc)
     reason = "no API key set" if not use_llm else "ranking failed"
-    return fallback_picks(candidates, TOP_N), f"Newest items ({reason})"
+    newest = sorted((c for c in candidates if not c.get("archive")), key=lambda c: c["published"], reverse=True)
+    return fallback_picks(newest if literary else candidates, n), f"Newest items ({reason})"
 
 
 def fallback_picks(candidates: list[dict], n: int) -> list[dict]:
@@ -774,7 +1206,8 @@ def maybe_update_learned_taste(use_llm: bool, taste: str, feedback: list[dict], 
 
 # --------------------------------------------------------------------------- archive
 
-ARCHIVE_FIELDS = ("url", "title", "source", "category", "author", "why_it_matters", "wildcard", "score", "minutes")
+ARCHIVE_FIELDS = ("url", "title", "source", "category", "section", "author", "why_it_matters", "wildcard", "score",
+                  "minutes", "form", "featured", "published", "year_only", "archive", "crawled", "access", "via")
 
 
 def today_et() -> dt.datetime:
@@ -787,23 +1220,80 @@ def load_archive() -> list[dict]:
     return [d for d in days if isinstance(d, dict) and d.get("date") and isinstance(d.get("picks"), list)]
 
 
+def page_order(picks: list[dict]) -> list[dict]:
+    """STEM then Literary, each with its wildcard last."""
+    order = list(SECTIONS)
+    return sorted(picks, key=lambda p: (order.index(pick_section(p)), bool(p.get("wildcard"))))
+
+
 def archive_entry(picks: list[dict], method: str, n_candidates: int) -> dict:
     return {
         "date": today_et().strftime("%Y-%m-%d"),
         "method": method,
         "n_candidates": n_candidates,
-        "picks": [{k: p.get(k) for k in ARCHIVE_FIELDS} for p in sorted(picks, key=lambda p: p.get("wildcard", False))],
+        "picks": [{k: p[k] for k in ARCHIVE_FIELDS if p.get(k) is not None} for p in page_order(picks)],
     }
 
 
-def format_recent_picks(archive: list[dict], days: int = 4) -> str:
+def format_recent_picks(archive: list[dict], section: str, days: int = 4) -> str:
     lines = []
     for day in archive[:days]:
-        items = "; ".join(
-            f'{"wildcard" if p.get("wildcard") else CATEGORY_LABELS.get(p.get("category") or "", p.get("category") or "other")}'
-            f' — "{p.get("title", "")[:70]}"' for p in day["picks"])
+        picks = [p for p in day["picks"] if pick_section(p) == section]
+        if not picks:
+            continue
+        if section == "literary":  # what matters here is not repeating a writer, a magazine or a subject
+            items = "; ".join(f'{FORMS.get(p.get("form") or "", "piece")} — "{p.get("title", "")[:60]}"'
+                              f' by {p.get("author") or "unknown"} ({p.get("source", "")}, {(p.get("published") or "")[:4] or "n.d."})'
+                              for p in picks)
+        else:
+            items = "; ".join(
+                f'{"wildcard" if p.get("wildcard") else CATEGORY_LABELS.get(p.get("category") or "", p.get("category") or "other")}'
+                f' — "{p.get("title", "")[:70]}"' for p in picks)
         lines.append(f"- {day['date']}: {items}")
     return "\n".join(lines)
+
+
+def pick_year(p: dict) -> int | None:
+    stamp = p.get("published") or ""
+    return int(stamp[:4]) if stamp[:4].isdigit() else None
+
+
+def date_label(p: dict) -> str:
+    """"1985" for an archive piece dated only by its issue, "March 2019" for an older one, "Nov 24" for a new one."""
+    if not p.get("published"):
+        return ""
+    d = dt.datetime.fromisoformat(p["published"])
+    if p.get("year_only"):
+        return str(d.year)
+    return d.strftime("%b %-d") if (now_utc() - d).days < 300 else d.strftime("%B %Y")
+
+
+def literary_shelf(p: dict) -> str:
+    """Which heading a Literary pick sits under. Decided here, not by the model."""
+    if p.get("featured"):
+        return "featured"
+    if p.get("wildcard"):
+        return "wildcard"
+    year = pick_year(p)
+    if p.get("archive") and (year <= today_et().year - ARCHIVE_YEARS if year else p.get("crawled")):
+        return "archives"  # old, or an undated piece pulled from a magazine's back issues
+    return FORM_SHELF.get(p.get("form") or "", "essays")
+
+
+def still_on_the_shelf(archive: list[dict], feedback: list[dict], library: dict, today: set[str]) -> list[dict]:
+    """Earlier Literary picks the reader hasn't rated or saved yet. A good piece shouldn't
+    vanish just because a new day started; it stays until it's dealt with or SHELF_DAYS pass."""
+    done = {f["url"] for f in feedback} | set(library) | today
+    cutoff = (today_et() - dt.timedelta(days=SHELF_DAYS)).strftime("%Y-%m-%d")
+    out = []
+    for day in archive:
+        if day["date"] < cutoff:
+            break
+        for p in day["picks"]:
+            if pick_section(p) == "literary" and p.get("form") and p["url"] not in done:
+                done.add(p["url"])
+                out.append({**p, "section": "literary", "earlier": day["date"]})
+    return sorted(out, key=lambda p: (p["earlier"], p.get("score") or 0), reverse=True)[:SHELF_MAX]
 
 
 # --------------------------------------------------------------------------- reading time
@@ -818,7 +1308,8 @@ def add_reading_times(picks: list[dict], fetch=http_get) -> None:
                 words = max(words, word_count(strip_html(m.group(0) if m else page)))
             except Exception:
                 pass
-        p["minutes"] = max(1, round(words / WORDS_PER_MINUTE)) if words >= 150 else None
+        gated = p.get("access") in ("limited", "library", "paid")  # a teaser isn't the piece
+        p["minutes"] = max(1, round(words / WORDS_PER_MINUTE)) if words >= (900 if gated else 150) else None
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(estimate, picks))
@@ -830,15 +1321,39 @@ CATEGORY_LABELS = {
     "hardware": "Hardware", "systems": "Systems", "ai-ml": "AI / ML", "robotics": "Robotics & RL", "math-physics": "Math & Physics",
     "explainers": "Explainer", "science-essays": "Science", "essays": "Essay", "literary": "Literary",
     "fiction": "Fiction", "history": "History", "wildcard": "Curiosities",
+    "books": "Books & Criticism", "philosophy": "Philosophy", "linguistics": "Language",
+    "poetry": "Poetry", "reportage": "Reportage", "art": "Art", "music": "Music", "film": "Film",
 }
 
 
 def render(picks: list[dict], method: str, window_hours: int, n_candidates: int, out_dir: Path,
-           library: dict | None = None, archive: list[dict] | None = None) -> Path:
+           library: dict | None = None, archive: list[dict] | None = None, shelf: list[dict] | None = None) -> Path:
     env = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=select_autoescape(["html", "j2"]))
     env.filters["host"] = lambda u: urllib.parse.urlparse(u).netloc.removeprefix("www.")
     env.filters["catlabel"] = lambda c: CATEGORY_LABELS.get(c or "", (c or "Reading").replace("-", " ").title())
-    picks = sorted(picks, key=lambda p: p.get("wildcard", False))  # wildcard last; matches the page's indices
+    picks = page_order(picks)
+    env.filters["by_section"] = lambda ps: [(sec["label"], [p for p in ps if pick_section(p) == key])
+                                            for key, sec in SECTIONS.items()]
+    env.filters["formlabel"] = lambda p: (FORMS.get(p.get("form") or "") or
+                                          CATEGORY_LABELS.get(p.get("category") or "", "Reading"))
+    env.filters["datelabel"] = date_label
+    env.filters["shortdate"] = lambda d: dt.date.fromisoformat(d).strftime("%b %-d")
+    shelf = list(shelf or [])
+    for i, p in enumerate(picks + shelf):
+        p["idx"] = i  # position in the page's PICKS array, whichever tab the pick is on
+        p["access_label"] = ACCESS.get(p.get("access") or "", "")
+    tabs = []
+    for key, sec in SECTIONS.items():
+        mine = [p for p in picks if pick_section(p) == key]
+        tab = {"key": key, "label": sec["label"], "wild_note": sec["wild_note"], "count": len(mine),
+               "minutes": sum(p.get("minutes") or 0 for p in mine)}
+        if key == "literary":
+            by_shelf = {k: [p for p in mine if literary_shelf(p) == k] for k, _ in SHELVES}
+            tab.update(literary=True, shelf=shelf,
+                       shelves=[{"key": k, "label": label, "picks": by_shelf[k]} for k, label in SHELVES if by_shelf[k]])
+        else:
+            tab.update(core=[p for p in mine if not p.get("wildcard")], wild=[p for p in mine if p.get("wildcard")])
+        tabs.append(tab)
     env.filters["humandate"] = lambda d: dt.date.fromisoformat(d).strftime("%A, %B %-d, %Y")
     today = today_et()
     repo = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("DIGEST_REPO", "")
@@ -854,8 +1369,9 @@ def render(picks: list[dict], method: str, window_hours: int, n_candidates: int,
     page = env.get_template("index.html.j2").render(
         **common,
         picks=picks,
+        tabs=tabs,
         picks_js=[{k: p.get(k) for k in ("url", "title", "source", "wildcard", "category", "why_it_matters")}
-                  for p in picks],
+                  for p in picks + shelf],
         date_human=today.strftime("%A, %B %-d, %Y"),
         date_short=today.strftime("%b %-d"),
         greeting="Good morning",  # it's a morning paper, whenever GitHub gets around to printing it
@@ -875,16 +1391,46 @@ def render(picks: list[dict], method: str, window_hours: int, n_candidates: int,
 
 # --------------------------------------------------------------------------- mock mode
 
-MOCK_SAMPLES = [
-    ("Why HBM bandwidth, not FLOPs, bounds LLM inference", "A deep look at memory-bound decode on modern accelerators.", 2400, "Sam Rivera"),
-    ("Startup X raises $40M for AI-native spreadsheets", "The company announced its Series B today.", 300, ""),
-    ("The strange arithmetic of sphere packing in high dimensions", "Mathematicians found a new lower bound.", 3100, "Lena Okafor"),
-    ("On Self-Reliance, again", "An essay on attention and solitude in the age of feeds.", 4200, "Thomas Hale"),
-    ("10 AI tools you need this week", "Our roundup of the hottest launches.", 600, ""),
-    ("The forgotten cartographers of the Ottoman court", "A narrative history of mapmaking.", 5200, "Defne Arslan"),
-    ("What induction heads tell us about in-context learning", "Circuits, revisited.", 3600, "Priya Natarajan"),
-    ("How concrete got cheap", "The industrial history of cement kilns.", 2900, ""),
-]
+# (title, excerpt, words, author, reason to read — None marks junk the editor should pass over)
+MOCK_SAMPLES = {
+    "stem": [
+        ("Why HBM bandwidth, not FLOPs, bounds LLM inference", "A deep look at memory-bound decode on modern accelerators.", 2400, "Sam Rivera",
+         "Shows, with real roofline numbers, why decode speed tracks memory bandwidth, and what that means for the next accelerator generation."),
+        ("Startup X raises $40M for AI-native spreadsheets", "The company announced its Series B today.", 300, "", None),
+        ("The strange arithmetic of sphere packing in high dimensions", "Mathematicians found a new lower bound.", 3100, "Lena Okafor",
+         "A new lower bound in high dimensions, explained through a surprisingly simple random construction."),
+        ("What induction heads tell us about in-context learning", "Circuits, revisited.", 3600, "Priya Natarajan",
+         "Revisits the circuit behind in-context learning and finds it does more than copying."),
+        ("10 AI tools you need this week", "Our roundup of the hottest launches.", 600, "", None),
+        ("Why legged robots still fall over", "Contact-rich control, and what sim-to-real leaves out.", 2800, "Jonas Weber",
+         "Explains why contact, not perception, is the hard part of legged locomotion, with failure cases from real hardware."),
+        ("How concrete got cheap", "The industrial history of cement kilns.", 2900, "",
+         "How kiln engineering, not chemistry, made cement cheap, and why that matters for housing today."),
+    ],
+    "literary": [
+        ("On Self-Reliance, again", "An essay on attention and solitude in the age of feeds.", 4200, "Thomas Hale",
+         "A writer goes back to Emerson expecting to be embarrassed and is instead accused. The sentences have his impatience, and the argument turns on a walk that doesn't go as planned."),
+        ("The forgotten cartographers of the Ottoman court", "A narrative history of mapmaking.", 5200, "Defne Arslan",
+         "History told through one disputed coastline. It opens in a workshop where three men are arguing over where to put an island none of them has seen."),
+        ("The 25 best books of the season", "Our editors' picks.", 500, "", None),
+        ("Late style", "On the last novels of writers who stopped caring what readers thought.", 6100, "Edmund Vance",
+         "A review that starts with a bad last novel and becomes an argument about what writers owe anyone. Unfair in places, and better for it."),
+        ("The Lily-White Boys", "A story. They had been to a party, and it was snowing.", 3900, "Wilhelmina Marsh",
+         "A couple walk home from a Christmas party in falling snow, and the story is in what they notice and decline to mention. Almost nothing is said outright."),
+        ("Author announces spring tour dates", "Tickets go on sale Friday.", 200, "", None),
+        ("Ghazal for the last ferry", "A poem. The harbour lights repeat the one word they know.", 180, "Naveed Rahimi",
+         "Seven couplets that keep returning to the same harbour and the same word, each time meaning something slightly worse."),
+        ("The art of fiction, in a kitchen", "An interview about revision, done while cooking.", 7400, "Ines Okonkwo",
+         "A novelist is interviewed while making dinner and keeps answering questions about plot with remarks about onions. Her account of throwing away four hundred pages is the centre of it."),
+        ("The organ that took 639 years to play one piece", "A church in Halberstadt and a very slow score.", 2200, "Peter Lindqvist",
+         "A report from a church where a single chord has been sounding for years, and where people have bought tickets for a note change none of them will live to hear."),
+    ],
+}
+MOCK_FORMS = {"On Self-Reliance, again": "essay", "The forgotten cartographers of the Ottoman court": "history",
+              "Late style": "review", "The Lily-White Boys": "fiction", "Ghazal for the last ferry": "poetry",
+              "The art of fiction, in a kitchen": "interview",
+              "The organ that took 639 years to play one piece": "reportage"}
+MOCK_REASONS = {title: why for samples in MOCK_SAMPLES.values() for title, _, _, _, why in samples}
 
 
 def mock_fetcher(feed: dict) -> list[dict]:
@@ -897,21 +1443,16 @@ def mock_fetcher(feed: dict) -> list[dict]:
         f"<pubDate>{(t - dt.timedelta(hours=(i * 5 + offset) % 44 + 1)).strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate>"
         f"<description>{html.escape(desc)}</description>"
         f"<content:encoded>{html.escape(('word ' * words))}</content:encoded></item>"
-        for i, (title, desc, words, author) in enumerate(MOCK_SAMPLES)
+        for i, (title, desc, words, author, _) in enumerate(MOCK_SAMPLES[feed_section(feed)])
     )
     raw = (f'<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">'
            f"<channel><title>{html.escape(feed['name'])}</title>{rss}</channel></rss>").encode()
-    return parse_feed(feed, raw)
-
-
-MOCK_REASONS = {
-    "Why HBM": "Shows, with real roofline numbers, why decode speed tracks memory bandwidth, and what that means for the next accelerator generation.",
-    "sphere packing": "A new lower bound in high dimensions, explained through a surprisingly simple random construction.",
-    "Self-Reliance": "An Emersonian argument that attention is the last thing you truly own, written with real bite.",
-    "induction heads": "Revisits the circuit behind in-context learning and finds it does more than copying.",
-    "cartographers": "A narrative history of how maps were made, and argued over, at the Ottoman court.",
-    "concrete": "How kiln engineering, not chemistry, made cement cheap, and why that matters for housing today.",
-}
+    items = parse_feed(feed, raw)
+    if feed.get("type") == "archive":  # back issues: the same pieces, decades old
+        for i in items:
+            i.update(archive=True, year_only=True, published=year_iso(1960 + (offset + len(i["title"])) % 60),
+                     url=i["url"].replace("/posts/", "/archive/"))
+    return items
 
 
 def mock_llm(system, user, schema=None) -> str:
@@ -919,16 +1460,26 @@ def mock_llm(system, user, schema=None) -> str:
         return "- Likes memory-hierarchy deep dives\n- Dislikes funding news"
     ids = [int(m) for m in re.findall(r'<candidate id="(\d+)">', user)]
     titles = dict(zip(ids, re.findall(r"title: (.*)", user)))
-    if schema is SHORTLIST_SCHEMA:  # two of each sample title, plus a bad id that must be dropped
-        seen_titles: dict[str, int] = {}
-        keep = [i for i in ids if seen_titles.setdefault(titles[i], 0) < 2 and not seen_titles.update({titles[i]: seen_titles[titles[i]] + 1})]
+    if schema is SHORTLIST_SCHEMA:  # the first and last copy of each sample title, plus a bad id that must be dropped
+        by_title: dict[str, list[int]] = {}
+        for i in ids:
+            by_title.setdefault(titles[i], []).append(i)
+        keep = [i for group in by_title.values() for i in dict.fromkeys((group[0], group[-1]))]
         return json.dumps({"ids": keep + [99999]})
-    order = ["Why HBM", "sphere packing", "Self-Reliance", "induction heads", "concrete"]
-    picks = []
-    for k, key in enumerate(order):
-        i = next(i for i in ids if key in titles[i])
-        picks.append({"id": i, "score": 9 - k // 2, "why_it_matters": MOCK_REASONS[key], "wildcard": key == "concrete"})
-    picks.append({"id": 99999, "score": 10, "why_it_matters": "hallucinated id, must be dropped", "wildcard": False})
+    literary = schema is LITERARY_SCHEMA
+    picks, used = [], set()
+    for title, why in MOCK_REASONS.items():  # sample order: the last good one is the wildcard
+        mine = [i for i in ids if titles[i] == html.unescape(title)]
+        # the mock literary editor takes every other piece from the back issues (listed last)
+        i = (mine[-1] if literary and len(picks) % 2 else mine[0]) if mine else None
+        if why and i is not None and title not in used and len(picks) < (LITERARY_N if literary else TOP_N):
+            used.add(title)
+            picks.append({"id": i, "score": 9 - len(picks) // 2, "why_it_matters": why, "wildcard": False,
+                          **({"form": MOCK_FORMS.get(title, "essay"), "featured": not picks} if literary else {})})
+    if picks:
+        picks[-1]["wildcard"] = True
+    picks.append({"id": 99999, "score": 10, "why_it_matters": "hallucinated id, must be dropped", "wildcard": False,
+                  **({"form": "essay", "featured": False} if literary else {})})
     return json.dumps({"picks": picks})
 
 
@@ -990,18 +1541,37 @@ def main(argv=None) -> int:
         for c in cands:
             c["text"] = c["summary"]
 
-    candidates, window = gather_candidates(feeds, seen, fetcher=mock_fetcher if args.mock else fetch_feed)
-    picks, method = rank(candidates, taste, learned, feedback, use_llm, llm=llm, library=library,
-                         recent=format_recent_picks(archive), read_text=mock_read if args.mock else fetch_full_text)
+    brief_path = ROOT / "literary.md"
+    briefs = {"literary": brief_path.read_text() if brief_path.exists() else ""}
+    shown = {p["url"]: d["date"] for d in archive for p in d["picks"]}  # never recommend a piece twice
+    picks, methods, n_candidates, window = [], [], 0, LOOKBACK_HOURS
+    for key in SECTIONS:  # each tab is gathered and ranked on its own
+        mine = [f for f in feeds if f["section"] == key]
+        fetcher = mock_fetcher if args.mock else fetch_feed
+        if key == "literary":
+            candidates = gather_literary(mine, {**shown, **seen}, fetcher=fetcher)
+        else:
+            candidates, window = gather_candidates(mine, seen, fetcher=fetcher)
+        chosen, how = rank(candidates, briefs.get(key, taste), "" if key in briefs else learned, feedback, use_llm,
+                           llm=llm, library=library, recent=format_recent_picks(archive, key, 7 if key in briefs else 4),
+                           section=key, read_text=mock_read if args.mock else fetch_full_text)
+        for p in chosen:
+            p["section"] = key
+        log.info("%s: %d picks from %d candidates (%s)", key, len(chosen), len(candidates), how)
+        picks += chosen
+        n_candidates += len(candidates)
+        methods.append(f"{SECTIONS[key]['label']}: {how[0].lower() + how[1:]}")
+    method = ". ".join(methods)
     if args.mock:
         for p in picks:
             p["minutes"] = max(1, round((p.get("words") or 0) / WORDS_PER_MINUTE)) or None
     else:
         add_reading_times(picks)
 
-    entry = archive_entry(picks, method, len(candidates))
-    out = render(picks, method, window, len(candidates), ROOT / args.out, library=library,
-                 archive=[entry] + archive)
+    entry = archive_entry(picks, method, n_candidates)
+    out = render(picks, method, window, n_candidates, ROOT / args.out, library=library,
+                 archive=[entry] + archive,
+                 shelf=still_on_the_shelf(archive, feedback, library, {p["url"] for p in picks}))
     log.info("wrote %s (%d picks; %s)", out, len(picks), method)
 
     if not dry:

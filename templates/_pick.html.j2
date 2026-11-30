@@ -1,6 +1,6 @@
 <div class="body">
   <div class="kicker">
-    <span class="cat">{{ p.category|catlabel }}</span><span class="dot"></span><span>{{ p.source }}</span>
+    <span class="cat">{% if p.form %}{{ p|formlabel }}{% else %}{{ p.category|catlabel }}{% endif %}</span><span class="dot"></span><span>{{ p.source }}</span>{% if p|datelabel and p.section == "literary" %}<span class="dot"></span><span class="when">{{ p|datelabel }}</span>{% endif %}
   </div>
   <h2><a class="out" href="{{ p.url }}" target="_blank" rel="noopener">{{ p.title }}</a></h2>
   <p class="why">{{ p.why_it_matters }}</p>
@@ -8,6 +8,9 @@
     <a class="go out" href="{{ p.url }}" target="_blank" rel="noopener">{{ p.url|host }} ↗</a>
     {% if p.author %}<span>{{ p.author }}</span>{% endif %}
     {% if p.minutes %}<span>{{ p.minutes }} min read</span>{% endif %}
+    {% if p.access_label %}<span class="access access-{{ p.access }}" title="{{ {'free': 'Free to read', 'limited': 'Metered: a few free articles a month, then a paywall', 'library': 'Paywalled on the site. Princeton has it: The New Yorker is on PressReader through the library', 'paid': 'Needs its own subscription; you may see only the opening'}[p.access] }}">{{ p.access_label }}</span>{% endif %}
+    {% if p.via %}<span>via {{ p.via }}</span>{% endif %}
+    {% if p.earlier %}<span>picked {{ p.earlier|shortdate }}</span>{% endif %}
     {% if p.score %}<span class="score" title="How strongly the editor recommends it">{{ p.score }}/10</span>{% endif %}
   </div>
   <div class="fb">

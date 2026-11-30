@@ -4,14 +4,37 @@
 # they're left out (subscribe by email instead); run `python digest.py --check-feeds` (or the workflow with
 # check_feeds=true) to see which sources work.
 #
+# The digest has two tabs, each picked separately.
+#   STEM      category is hardware, systems, ai-ml, robotics, math-physics, explainers or science-essays
+#   Literary  everything else. Essays, criticism, fiction, poetry, history, philosophy, language.
+# `section: stem` or `section: literary` overrides the category.
+# The literary sources added 2026-11-29 were verified from a laptop only.
+#
 #   name:      shown on the page
 #   url:       RSS/Atom feed, or (with type: page) a blog index page to watch
-#   category:  a hint to the ranker, not a filter
-#   type:      optional. "page" = no usable feed, so watch the page for new post links
-#   link_pattern: (type: page only) regex that post URLs must match
+#   category:  decides the tab (see above) and is a hint to the ranker
+#   section:   optional. stem | literary, when the category alone would put it on the wrong tab
+#   type:      optional.
+#                page     no usable feed, so watch the page for new links matching link_pattern.
+#                         With external: true the page is a curator's and its links lead to other
+#                         sites; each piece is credited to the site it is on.
+#                archive  a back catalogue. Each day `sample` random pages of it are opened and up
+#                         to max_items pieces from each are offered to the Literary editor. The url
+#                         is a template: {a} and {b} are random numbers from `ranges`; {yyyy}/{mm}/{dd}
+#                         a random date from `dates`. via_pattern: the page is an index of issues, so
+#                         step into a random one first. A url that returns a feed is read as a feed.
+#   source:    optional. The publication's name when several entries belong to one magazine
+#              (its feed and its archive), so it still gets only one pick a day.
+#   access:    free | limited (some free articles a month) | library (paywalled, but Princeton has
+#              it) | paid. Shown beside each Literary pick; the editor prefers free when quality is equal.
+#   follow:    true = the feed's posts are blurbs about pieces published elsewhere (Longreads);
+#              link to the original instead.
+#   window_days, max_items: optional. How long a piece counts as new, and how many per source are
+#              considered. STEM defaults: 2 days, 5. Literary: 45 days, 6 (older = archive).
 #
-# Some quiet-but-excellent blogs are kept even if they post rarely. They cost nothing
-# on days they're silent. "wildcard" sources mainly feed the wildcard slot.
+# Could not be added (checked 2026-11-29): The Browser (subscribers-only, nothing public to read),
+# The Atlantic's back issues, TLS, Asymptote and The Electric Typewriter (refuse automated
+# requests), Places Journal (same), The Hudson Review (rate-limits every request).
 
 feeds:
   # ───────────────────────── Chips, hardware & computer architecture
@@ -152,66 +175,224 @@ feeds:
   - {name: Our World in Data, url: "https://ourworldindata.org/atom.xml", category: science-essays}
   - {name: Roots of Progress, url: "https://rootsofprogress.org/feed.xml", category: science-essays}
 
+  # ═════════════════════════ LITERARY TAB ═════════════════════════
+  # ───────────────────────── The backbone: eight magazines, new issues and back issues
+  - {name: The New Yorker (magazine), source: The New Yorker, url: "https://www.newyorker.com/feed/magazine/rss", category: literary, access: library}
+  - {name: The New Yorker (fiction), source: The New Yorker, url: "https://www.newyorker.com/feed/magazine/fiction/rss", category: fiction, access: library}
+  - {name: The New Yorker (culture), source: The New Yorker, url: "https://www.newyorker.com/feed/culture", category: literary, access: library}
+  - {name: The New Yorker (Page-Turner), source: The New Yorker, url: "https://www.newyorker.com/feed/books/page-turner", category: books, access: library}
+  # A random Monday since 1950. Not every Monday has an issue; misses are skipped.
+  - {name: The New Yorker (archive), source: The New Yorker, type: archive, url: "https://www.newyorker.com/magazine/{yyyy}/{mm}/{dd}", dates: {from: 1950, weekday: 0}, link_pattern: "^/magazine/\\d{4}/\\d\\d/\\d\\d/[^/]+$", sample: 4, max_items: 8, category: literary, access: library}
+  - {name: The Atlantic (magazine), source: The Atlantic, url: "https://www.theatlantic.com/feed/magazine/", category: literary, access: paid}
+  - {name: The Atlantic (books), source: The Atlantic, url: "https://www.theatlantic.com/feed/channel/books/", category: books, access: paid}
+  # LRB and NYRB date every piece to its issue, so a whole issue arrives at once.
+  - {name: London Review of Books, url: "https://www.lrb.co.uk/feeds/rss", category: books, max_items: 12, access: limited}
+  - {name: London Review of Books (archive), source: London Review of Books, type: archive, url: "https://www.lrb.co.uk/the-paper/v{a:02d}/n{b:02d}", ranges: {a: [1, 47], b: [1, 22]}, link_pattern: "^/the-paper/v\\d+/n\\d+/[^/]+/[^/]+$", year_regex: "/v(\\d+)/", year_offset: 1978, sample: 3, category: books, access: limited}
+  - {name: The New York Review of Books, url: "https://feeds.feedburner.com/nybooks", category: books, max_items: 12, access: paid}
+  - {name: The New York Review of Books (archive), source: The New York Review of Books, type: archive, url: "https://www.nybooks.com/issues/{a}/", ranges: {a: [1963, 2025]}, via_pattern: "^/issues/\\d{4}/\\d\\d/\\d\\d/?$", link_pattern: "^/articles/\\d{4}/\\d\\d/\\d\\d/[^/]+/?$", sample: 3, category: books, access: paid}
+  - {name: Granta, url: "https://granta.com/feed/", category: literary, access: limited}
+  - {name: Granta (archive), source: Granta, type: archive, url: "https://granta.com/feed/?paged={a}", ranges: {a: [5, 300]}, category: literary, access: limited}
+  - {name: The Paris Review, url: "https://www.theparisreview.org/blog/feed/", category: literary, access: free}
+  - {name: The Paris Review (back issues), source: The Paris Review, type: archive, url: "https://www.theparisreview.org/back-issues/{a}", ranges: {a: [1, 250]}, link_pattern: "^/(interviews|fiction|poetry|letters-essays|miscellaneous)/\\d+/[^/]+$", sample: 3, category: literary, access: paid}
+  - {name: The Paris Review (interviews), source: The Paris Review, type: archive, url: "https://www.theparisreview.org/interviews", link_pattern: "^/interviews/\\d+/[^/]+$", sample: 1, max_items: 6, category: literary, access: paid}
+  - {name: Harper's Magazine (archive), source: Harper's Magazine, type: archive, url: "https://harpers.org/archive/{a}/{b:02d}/", ranges: {a: [1950, 2024], b: [1, 12]}, link_pattern: "^/archive/\\d{4}/\\d\\d/[^/]+/?$", sample: 3, category: essays, access: paid}
+  - {name: The Point (archive), source: The Point, type: archive, url: "https://thepointmag.com/feed/?paged={a}", ranges: {a: [3, 60]}, category: essays, access: limited}
+
+  # ───────────────────────── Review magazines: long review-essays on books, history & ideas
+  - {name: Public Books, url: "https://www.publicbooks.org/feed/", category: books, access: free}
+  - {name: Public Books (archive), source: Public Books, type: archive, url: "https://www.publicbooks.org/feed/?paged={a}", ranges: {a: [3, 80]}, sample: 1, category: books, access: free}
+  - {name: The New Criterion, url: "https://newcriterion.com/feed/", category: books, access: limited}
+  - {name: n+1, url: "https://www.nplusonemag.com/feed/", category: books, access: limited}
+  - {name: n+1 (back issues), source: n+1, type: archive, url: "https://www.nplusonemag.com/issue-{a}/", ranges: {a: [1, 50]}, link_pattern: "^/issue-\\d+/[^/]+/[^/]+/?$", sample: 1, category: books, access: limited}
+  - {name: Liberties, url: "https://libertiesjournal.com/feed/", category: books, access: limited}
+  - {name: The Drift, url: "https://www.thedriftmag.com/feed/", category: books, access: free}
+  - {name: Sidecar (New Left Review), url: "https://newleftreview.org/sidecar/feed", category: books, access: free}
+  - {name: New Left Review, url: "https://newleftreview.org/feed", category: books, access: paid}
+  - {name: Los Angeles Review of Books, type: page, url: "https://lareviewofbooks.org/essays/", link_pattern: "^/article/[^/]+/?$", category: books, access: free}
+  - {name: Boston Review, type: page, url: "https://www.bostonreview.net/articles/", link_pattern: "^/articles/[^/]+/?$", category: essays, access: free}
+  - {name: The Yale Review, type: page, url: "https://yalereview.org/", link_pattern: "^/article/[^/]+$", category: literary, access: free}
+  - {name: The Hedgehog Review, type: page, url: "https://hedgehogreview.com/web-features/thr", link_pattern: "^/web-features/thr/posts/[^/]+$", category: essays, access: limited}
+  - {name: Sydney Review of Books, type: page, url: "https://sydneyreviewofbooks.com/", link_pattern: "^/(reviews|essays)/[^/]+/?$", category: books, access: free}
+  - {name: The Sewanee Review, type: page, url: "https://thesewaneereview.com/", link_pattern: "^/articles/[^/]+$", category: literary, access: limited}
+  - {name: Bookforum (back issues), source: Bookforum, type: archive, url: "https://www.bookforum.com/print/archive", via_pattern: "^/print/\\d+$", link_pattern: "^/print/\\d+/[^/]+-\\d+$", sample: 2, category: books, access: free}
+  - {name: Jewish Review of Books, url: "https://jewishreviewofbooks.com/feed/", category: books, access: limited}
+  - {name: Literary Review of Canada, url: "https://reviewcanada.ca/feed/", category: books, access: limited}
+  - {name: Chicago Review of Books, url: "https://chireviewofbooks.com/feed/", category: books, access: free}
+  - {name: Open Letters Review, url: "https://openlettersreview.com/posts?format=rss", category: books, access: free}
+  - {name: Full Stop, url: "https://www.full-stop.net/feed/", category: books, access: free}
+  - {name: 3:AM Magazine, url: "https://www.3ammagazine.com/3am/feed/", category: books, access: free}
+  - {name: 3:AM Magazine (archive), source: "3:AM Magazine", type: archive, url: "https://www.3ammagazine.com/3am/feed/?paged={a}", ranges: {a: [2, 120]}, sample: 1, category: books, access: free}
+  - {name: The Guardian (book of the day), source: The Guardian, url: "https://www.theguardian.com/books/series/book-of-the-day/rss", category: books, access: free}
+  - {name: Five Books, url: "https://fivebooks.com/feed/", category: books, access: free}
+  - {name: Neglected Books, url: "https://neglectedbooks.com/?feed=rss2", category: books, access: free}
+  - {name: Neglected Books (archive), source: Neglected Books, type: archive, url: "https://neglectedbooks.com/?feed=rss2&paged={a}", ranges: {a: [2, 60]}, sample: 1, category: books, access: free}
+  - {name: Wuthering Expectations, url: "https://wutheringexpectations.blogspot.com/feeds/posts/default", category: books, access: free}
+  - {name: Biblioklept, url: "https://biblioklept.org/feed/", category: books, access: free}
+  - {name: The Millions, url: "https://themillions.com/feed", category: books, access: free}
+
+  # ───────────────────────── Fiction & literary magazines
+  - {name: The Marginalian, url: "https://www.themarginalian.org/feed/", category: literary, access: free}
+  - {name: The Marginalian (archive), source: The Marginalian, type: archive, url: "https://www.themarginalian.org/feed/?paged={a}", ranges: {a: [2, 300]}, sample: 1, category: literary, access: free}
+  - {name: Literary Hub, url: "https://lithub.com/feed/", category: literary, access: free}
+  - {name: Guernica, url: "https://www.guernicamag.com/feed/", category: literary, access: free}
+  - {name: Guernica (archive), source: Guernica, type: archive, url: "https://www.guernicamag.com/feed/?paged={a}", ranges: {a: [2, 200]}, category: literary, access: free}
+  - {name: Electric Literature, url: "https://electricliterature.com/feed/", category: fiction, access: free}
+  - {name: Electric Literature (Recommended Reading archive), source: Electric Literature, type: archive, url: "https://electricliterature.com/category/recommended-reading/feed/?paged={a}", ranges: {a: [1, 55]}, category: fiction, access: free}
+  - {name: Library of America (Story of the Week), source: Library of America, url: "https://storyoftheweek.loa.org/feeds/posts/default", category: fiction, access: free}
+  - {name: Library of America (Story of the Week archive), source: Library of America, type: archive, url: "https://storyoftheweek.loa.org/feeds/posts/default?start-index={a}&max-results=25", ranges: {a: [1, 800]}, category: fiction, access: free}
+  - {name: The Common, url: "https://www.thecommononline.org/feed/", category: literary, access: free}
+  - {name: The Common (archive), source: The Common, type: archive, url: "https://www.thecommononline.org/feed/?paged={a}", ranges: {a: [2, 120]}, sample: 1, category: literary, access: free}
+  - {name: Craft Literary, url: "https://www.craftliterary.com/feed/", category: fiction, access: free}
+  - {name: Clarkesworld, url: "https://clarkesworldmagazine.com/feed/", category: fiction, access: free}
+  - {name: Reactor (short fiction), url: "https://reactormag.com/feed/", category: fiction, access: free}
+  - {name: Strange Horizons, url: "https://strangehorizons.com/feed/", category: fiction, access: free}
+  - {name: Strange Horizons (archive), source: Strange Horizons, type: archive, url: "https://strangehorizons.com/feed/?paged={a}", ranges: {a: [2, 80]}, sample: 1, category: fiction, access: free}
+  - {name: The Threepenny Review, url: "https://www.threepennyreview.com/feed/", category: literary, access: free}
+  - {name: New England Review, url: "https://www.nereview.com/feed/", category: literary, access: free}
+  - {name: The Georgia Review, url: "https://thegeorgiareview.com/feed/", category: literary, access: free}
+  - {name: The London Magazine, url: "https://thelondonmagazine.org/feed/", category: literary, access: free}
+  - {name: The London Magazine (archive), source: The London Magazine, type: archive, url: "https://thelondonmagazine.org/feed/?paged={a}", ranges: {a: [2, 60]}, sample: 1, category: literary, access: free}
+  - {name: The Stinging Fly, url: "https://stingingfly.org/feed/", category: fiction, access: free}
+  - {name: The Stinging Fly (archive), source: The Stinging Fly, type: archive, url: "https://stingingfly.org/feed/?paged={a}", ranges: {a: [2, 60]}, sample: 1, category: fiction, access: free}
+  - {name: Brick, url: "https://brickmag.com/feed/", category: literary, access: limited}
+  - {name: Zyzzyva, url: "https://www.zyzzyva.org/feed/", category: literary, access: free}
+  - {name: Joyland, url: "https://joylandmagazine.com/feed/", category: fiction, access: free}
+  - {name: The Offing, url: "https://theoffingmag.com/feed/", category: literary, access: free}
+  - {name: The Rumpus, url: "https://therumpus.net/feed/", category: literary, access: free}
+  - {name: The Rumpus (archive), source: The Rumpus, type: archive, url: "https://therumpus.net/feed/?paged={a}", ranges: {a: [2, 400]}, sample: 1, category: literary, access: free}
+  - {name: Los Angeles Review, url: "https://losangelesreview.org/feed/", category: literary, access: free}
+  - {name: Minor Literatures, url: "https://minorliteratures.com/feed/", category: literary, access: free}
+  - {name: The Fence, url: "https://www.the-fence.com/rss/", category: literary, access: limited}
+  - {name: Literary Matters, url: "https://www.literarymatters.org/feed/", category: books, access: free}
+  - {name: The Sun, type: page, url: "https://www.thesunmagazine.org/", link_pattern: "^/articles/\\d+-[^/]+$", category: literary, access: limited}
+
+  # ───────────────────────── Poetry
+  - {name: Poetry Foundation (poem of the day), source: Poetry Foundation, type: page, url: "https://www.poetryfoundation.org/poems/poem-of-the-day", link_pattern: "^/poems/\\d+/[^/]+$", category: poetry, access: free}
+  - {name: Academy of American Poets (poem-a-day), source: Academy of American Poets, type: page, url: "https://poets.org/poem-a-day", link_pattern: "^/poem/[^/]+$", category: poetry, access: free}
+
+  # ───────────────────────── Literature in translation & writing from elsewhere
+  - {name: Words Without Borders, url: "https://wordswithoutborders.org/feed/", category: literary, access: free}
+  - {name: Words Without Borders (archive), source: Words Without Borders, type: archive, url: "https://wordswithoutborders.org/feed/?paged={a}", ranges: {a: [2, 150]}, category: literary, access: free}
+  - {name: World Literature Today, url: "https://www.worldliteraturetoday.org/rss.xml", category: literary, access: limited}
+  - {name: Reading in Translation, url: "https://readingintranslation.com/feed/", category: books, access: free}
+  - {name: Tony's Reading List, url: "https://tonysreadinglist.wordpress.com/feed/", category: books, access: free}
+  - {name: Latin American Literature Today, url: "https://latinamericanliteraturetoday.org/feed/", category: literary, access: free}
+  - {name: ArabLit, url: "https://arablit.org/feed/", category: literary, access: free}
+  - {name: Brittle Paper, url: "https://brittlepaper.com/feed/", category: literary, access: free}
+  - {name: The Johannesburg Review of Books, url: "https://johannesburgreviewofbooks.com/feed/", category: books, access: free}
+  - {name: Africa Is a Country, url: "https://africasacountry.com/feed", category: essays, access: free}
+  - {name: Asian Review of Books, url: "https://asianreviewofbooks.com/feed/", category: books, access: free}
+  - {name: Mekong Review, url: "https://mekongreview.com/feed/", category: books, access: limited}
+  - {name: Kyoto Journal, url: "https://www.kyotojournal.org/feed/", category: essays, access: free}
+  - {name: Cha (An Asian Literary Journal), url: "https://chajournal.blog/feed/", category: literary, access: free}
+  - {name: Eurozine, url: "https://www.eurozine.com/feed/", category: essays, access: free}
+  - {name: The Dial, type: page, url: "https://www.thedial.world/", link_pattern: "^/articles/[^/]+/[^/]+$", category: essays, access: free}
+
+  # ───────────────────────── Art, music, film, place
+  - {name: Bright Wall/Dark Room, url: "https://www.brightwalldarkroom.com/feed/", category: film, access: limited}
+  - {name: The Quietus, url: "https://thequietus.com/feed", category: music, access: free}
+  - {name: VAN Magazine, url: "https://van-magazine.com/feed/", category: music, access: limited}
+  - {name: Open Culture, url: "https://www.openculture.com/feed", category: art, access: free}
+  - {name: Smithsonian (Arts & Culture), source: Smithsonian, url: "https://www.smithsonianmag.com/rss/arts-culture/", category: art, access: free}
+  - {name: Cabinet (back issues), source: Cabinet, type: archive, url: "https://www.cabinetmagazine.org/issues/{a}/", ranges: {a: [1, 66]}, link_pattern: "^/issues/\\d+/(?!coverstory|introductoryimage|contributors|colophon|toc)[^/]+\\.php$", sample: 2, category: art, access: free}
+  - {name: Orion, type: page, url: "https://orionmagazine.org/", link_pattern: "^/article/[^/]+/?$", category: essays, access: free}
+  - {name: Emergence Magazine, type: page, url: "https://emergencemagazine.org/", link_pattern: "^/(essay|story|poem|interview)/[^/]+/?$", category: essays, access: free}
+
+  # ───────────────────────── Narrative journalism & reportage
+  - {name: The Guardian (Long Read), source: The Guardian, url: "https://www.theguardian.com/news/series/the-long-read/rss", category: reportage, access: free}
+  - {name: The Atavist Magazine, url: "https://magazine.atavist.com/feed/", category: reportage, access: paid}
+  - {name: Narratively, url: "https://www.narratively.com/feed", category: reportage, access: limited}
+  - {name: The Walrus, url: "https://thewalrus.ca/feed/", category: reportage, access: free}
+
+  # ───────────────────────── Curators: they find pieces in publications not listed here
+  # Arts & Letters Daily links straight to the originals. Longreads posts are blurbs, so the
+  # digest follows each one's "Read the story" link. Longform stopped in 2021 but its yearly
+  # best-of lists are still up.
+  - {name: Arts & Letters Daily, type: page, external: true, url: "https://www.aldaily.com/", category: essays}
+  - {name: Longreads, url: "https://longreads.com/feed/", follow: true, category: reportage}
+  - {name: Longreads (archive), source: Longreads, type: archive, follow: true, url: "https://longreads.com/feed/?paged={a}", ranges: {a: [2, 400]}, category: reportage}
+  - {name: Longform (best of the year lists), type: archive, external: true, url: "https://longform.org/lists/best-of-{a}", ranges: {a: [2011, 2021]}, sample: 1, max_items: 10, category: reportage}
+
+  # ───────────────────────── Philosophy
+  - {name: The Philosophers' Magazine, url: "https://www.philosophersmag.com/feed/", category: philosophy}
+  - {name: Philosophy Now, url: "https://philosophynow.org/rss", category: philosophy, access: limited}
+  - {name: The Philosophical Salon, url: "https://thephilosophicalsalon.com/feed/", category: philosophy}
+  - {name: JHI Blog (history of ideas), url: "https://jhiblog.org/feed/", category: philosophy, access: free}
+  - {name: 3 Quarks Daily, url: "https://3quarksdaily.com/feed", category: philosophy, access: free}
+
+  - {name: Daily Philosophy, url: "https://daily-philosophy.com/index.xml", category: philosophy, access: free}
+  - {name: The Ideas Letter, type: page, url: "https://www.theideasletter.org/", link_pattern: "^/essay/[^/]+/?$", category: philosophy, access: free}
+  - {name: Palladium, url: "https://www.palladiummag.com/feed/", category: essays, access: free}
+  - {name: Jewish Currents, url: "https://jewishcurrents.org/feed", category: essays, access: free}
+  - {name: Commonweal, url: "https://www.commonwealmagazine.org/rss.xml", category: essays, access: limited}
+  - {name: Comment, url: "https://comment.org/feed/", category: essays, access: limited}
+
+  # ───────────────────────── Language & linguistics
+  - {name: Language Log, url: "https://languagelog.ldc.upenn.edu/nll/?feed=rss2", category: linguistics}
+  - {name: Language Hat, url: "https://languagehat.com/feed/", category: linguistics}
+  - {name: All Things Linguistic (Gretchen McCulloch), url: "https://allthingslinguistic.com/rss", category: linguistics}
+  - {name: Sentence first (Stan Carey), url: "https://stancarey.wordpress.com/feed/", category: linguistics}
+  - {name: Strong Language, url: "https://stronglang.wordpress.com/feed/", category: linguistics}
+
+
   # ───────────────────────── Essays & ideas (strong voices)
-  - {name: Aeon, url: "https://aeon.co/feed.rss", category: essays}
-  - {name: Psyche, url: "https://psyche.co/feed", category: essays}
-  - {name: Noema, url: "https://www.noemamag.com/feed/", category: essays}
-  - {name: The American Scholar, url: "https://theamericanscholar.org/feed/", category: essays}
-  - {name: The Point, url: "https://thepointmag.com/feed/", category: essays}
-  - {name: Harper's, url: "https://harpers.org/feed/", category: essays}
-  - {name: London Review of Books, url: "https://www.lrb.co.uk/feeds/rss", category: essays}
-  - {name: The Baffler, url: "https://thebaffler.com/feed", category: essays}
-  - {name: The New Atlantis, url: "https://www.thenewatlantis.com/feed", category: essays}
-  - {name: Engelsberg Ideas, url: "https://engelsbergideas.com/feed/", category: essays}
-  - {name: The Atlantic (Ideas), url: "https://www.theatlantic.com/feed/channel/ideas/", category: essays}
+  - {name: Aeon, url: "https://aeon.co/feed.rss", category: essays, access: free}
+  - {name: Psyche, url: "https://psyche.co/feed", category: essays, access: free}
+  - {name: Noema, url: "https://www.noemamag.com/feed/", category: essays, access: free}
+  - {name: The American Scholar, url: "https://theamericanscholar.org/feed/", category: essays, access: limited}
+  - {name: The Point, url: "https://thepointmag.com/feed/", category: essays, access: limited}
+  - {name: Harper's Magazine, url: "https://harpers.org/feed/", category: essays, access: limited}
+  - {name: The Baffler, url: "https://thebaffler.com/feed", category: essays, access: limited}
+  - {name: The New Atlantis, url: "https://www.thenewatlantis.com/feed", category: essays, access: limited}
+  - {name: Engelsberg Ideas, url: "https://engelsbergideas.com/feed/", category: essays, access: free}
+  - {name: The Atlantic (Ideas), source: The Atlantic, url: "https://www.theatlantic.com/feed/channel/ideas/", category: essays, access: paid}
   - {name: Escaping Flatland (Henrik Karlsson), url: "https://www.henrikkarlsson.xyz/feed", category: essays}
-  - {name: Experimental History (Adam Mastroianni), url: "https://www.experimental-history.com/feed", category: essays}
-  - {name: Dynomight, url: "https://dynomight.net/feed.xml", category: essays}
-  - {name: Astral Codex Ten, url: "https://www.astralcodexten.com/feed", category: essays}
+  - {name: Experimental History (Adam Mastroianni), url: "https://www.experimental-history.com/feed", category: essays, section: stem}
+  - {name: Dynomight, url: "https://dynomight.net/feed.xml", category: essays, section: stem}
+  - {name: Astral Codex Ten, url: "https://www.astralcodexten.com/feed", category: essays, section: stem}
   - {name: The Intrinsic Perspective (Erik Hoel), url: "https://www.theintrinsicperspective.com/feed", category: essays}
   - {name: The Honest Broker (Ted Gioia), url: "https://www.honest-broker.com/feed", category: essays}
   - {name: Contraptions (Venkatesh Rao), url: "https://contraptions.venkateshrao.com/feed", category: essays}
-  - {name: Slime Mold Time Mold, url: "https://slimemoldtimemold.com/feed/", category: essays}
-  - {name: Maggie Appleton, url: "https://maggieappleton.com/rss.xml", category: essays}
+  - {name: Slime Mold Time Mold, url: "https://slimemoldtimemold.com/feed/", category: essays, section: stem}
+  - {name: Maggie Appleton, url: "https://maggieappleton.com/rss.xml", category: essays, section: stem}
   - {name: Robin Sloan, url: "https://www.robinsloan.com/feed.xml", category: essays}
   - {name: Craig Mod, url: "https://craigmod.com/index.xml", category: essays}
-  - {name: Kevin Kelly, url: "https://kk.org/thetechnium/feed/", category: essays}
-  - {name: Cal Newport, url: "https://calnewport.com/feed/", category: essays}
-  - {name: Ben Kuhn, url: "https://www.benkuhn.net/rss/", category: essays}
+  - {name: Kevin Kelly, url: "https://kk.org/thetechnium/feed/", category: essays, section: stem}
+  - {name: Cal Newport, url: "https://calnewport.com/feed/", category: essays, section: stem}
+  - {name: Ben Kuhn, url: "https://www.benkuhn.net/rss/", category: essays, section: stem}
   - {name: Dan Wang, url: "https://danwang.co/feed/", category: essays}
-
-  # ───────────────────────── Literary writing & short fiction
-  - {name: The New Yorker (magazine), url: "https://www.newyorker.com/feed/magazine/rss", category: literary}
-  - {name: The Marginalian, url: "https://www.themarginalian.org/feed/", category: literary}
-  - {name: The Paris Review, url: "https://www.theparisreview.org/blog/feed/", category: literary}
-  - {name: Literary Hub, url: "https://lithub.com/feed/", category: literary}
-  - {name: Guernica, url: "https://www.guernicamag.com/feed/", category: literary}
-  - {name: Electric Literature, url: "https://electricliterature.com/feed/", category: fiction}
-  - {name: Craft Literary, url: "https://www.craftliterary.com/feed/", category: fiction}
-  - {name: Clarkesworld, url: "https://clarkesworldmagazine.com/feed/", category: fiction}
-  - {name: Reactor (short fiction), url: "https://reactormag.com/feed/", category: fiction}
-  - {name: Strange Horizons, url: "https://strangehorizons.com/feed/", category: fiction}
+  - {name: The American Scholar (archive), source: The American Scholar, type: archive, url: "https://theamericanscholar.org/feed/?paged={a}", ranges: {a: [2, 300]}, sample: 1, category: essays, access: limited}
+  - {name: The Baffler (archive), source: The Baffler, type: archive, url: "https://thebaffler.com/feed?paged={a}", ranges: {a: [2, 150]}, sample: 1, category: essays, access: limited}
+  - {name: Noema (archive), source: Noema, type: archive, url: "https://www.noemamag.com/feed/?paged={a}", ranges: {a: [2, 100]}, sample: 1, category: essays, access: free}
+  - {name: The New Atlantis (archive), source: The New Atlantis, type: archive, url: "https://www.thenewatlantis.com/feed?paged={a}", ranges: {a: [2, 100]}, sample: 1, category: essays, access: limited}
 
   # ───────────────────────── Narrative history
-  - {name: The Public Domain Review, url: "https://publicdomainreview.org/rss.xml", category: history}
+  - {name: The Public Domain Review, url: "https://publicdomainreview.org/rss.xml", category: history, access: free}
   - {name: A Collection of Unmitigated Pedantry (Bret Devereaux), url: "https://acoup.blog/feed/", category: history}
-  - {name: The Digital Antiquarian, url: "https://www.filfre.net/feed/", category: history}
-  - {name: Abort Retry Fail, url: "https://www.abortretry.fail/feed", category: history}
-  - {name: Computer History Museum, url: "https://computerhistory.org/feed/", category: history}
+  - {name: The Digital Antiquarian, url: "https://www.filfre.net/feed/", category: history, section: stem}
+  - {name: Abort Retry Fail, url: "https://www.abortretry.fail/feed", category: history, section: stem}
+  - {name: Computer History Museum, url: "https://computerhistory.org/feed/", category: history, section: stem}
   - {name: Age of Invention (Anton Howes), url: "https://www.ageofinvention.xyz/feed", category: history}
-  - {name: Antigone, url: "https://antigonejournal.com/feed/", category: history}
-  - {name: JSTOR Daily, url: "https://daily.jstor.org/feed/", category: history}
+  - {name: Antigone, url: "https://antigonejournal.com/feed/", category: history, access: free}
+  - {name: JSTOR Daily, url: "https://daily.jstor.org/feed/", category: history, access: free}
   - {name: Damn Interesting, url: "https://www.damninteresting.com/feed/", category: history}
   - {name: Strange Company, url: "https://strangeco.blogspot.com/feeds/posts/default", category: history}
+  - {name: History Today, url: "https://www.historytoday.com/feed/rss.xml", category: history, access: limited}
+  - {name: Smithsonian (History), url: "https://www.smithsonianmag.com/rss/history/", category: history, access: free}
+  - {name: Not Even Past, url: "https://notevenpast.org/feed/", category: history}
+  - {name: The Scholar's Stage (Tanner Greer), url: "https://scholars-stage.org/feed/", category: history}
+  - {name: History Workshop, url: "https://www.historyworkshop.org.uk/feed/", category: history, access: free}
+  - {name: Lapham's Quarterly (Roundtable archive), source: Lapham's Quarterly, type: archive, url: "https://www.laphamsquarterly.org/roundtable?page={a}", ranges: {a: [0, 150]}, link_pattern: "^/roundtable/[^/?]+$", sample: 2, category: history, access: free}
 
   # ───────────────────────── Wildcard material (anything, any field)
-  - {name: Construction Physics, url: "https://www.construction-physics.com/feed", category: wildcard}
-  - {name: Casey Handmer, url: "https://caseyhandmer.wordpress.com/feed/", category: wildcard}
-  - {name: Low-tech Magazine, url: "https://solar.lowtechmagazine.com/posts/index.xml", category: wildcard}
-  - {name: Bits about Money (Patrick McKenzie), url: "https://www.bitsaboutmoney.com/archive/rss/", category: wildcard}
-  - {name: Longreads, url: "https://longreads.com/feed/", category: wildcard}
-  - {name: Atlas Obscura, url: "https://www.atlasobscura.com/feeds/latest", category: wildcard}
-  - {name: Futility Closet, url: "https://www.futilitycloset.com/feed/", category: wildcard}
-  - {name: 99% Invisible, url: "https://99percentinvisible.org/feed/", category: wildcard}
-  - {name: Kottke, url: "https://feeds.kottke.org/main", category: wildcard}
-  - {name: Hacker News (best), url: "https://hnrss.org/best", category: wildcard}
+  # Each tab has its own wildcard slot, so these say which tab they feed.
+  - {name: Construction Physics, url: "https://www.construction-physics.com/feed", category: wildcard, section: stem}
+  - {name: Casey Handmer, url: "https://caseyhandmer.wordpress.com/feed/", category: wildcard, section: stem}
+  - {name: Low-tech Magazine, url: "https://solar.lowtechmagazine.com/posts/index.xml", category: wildcard, section: stem}
+  - {name: Hacker News (best), url: "https://hnrss.org/best", category: wildcard, section: stem}
+  - {name: Works in Progress, url: "https://www.worksinprogress.news/feed", category: science-essays}
+  - {name: Bits about Money (Patrick McKenzie), url: "https://www.bitsaboutmoney.com/archive/rss/", category: wildcard, section: stem}
+  - {name: Atlas Obscura, url: "https://www.atlasobscura.com/feeds/latest", category: wildcard, section: literary, access: free}
+  - {name: Futility Closet, url: "https://www.futilitycloset.com/feed/", category: wildcard, section: literary, access: free}
+  - {name: 99% Invisible, url: "https://99percentinvisible.org/feed/", category: wildcard, section: literary, access: free}
+  - {name: Kottke, url: "https://feeds.kottke.org/main", category: wildcard, section: literary, access: free}

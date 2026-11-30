@@ -11,7 +11,7 @@
     <h1>The Morning <em>Digest</em></h1>
     <div class="dateline">
       <span>{{ date_human }}</span>
-      <span>Five pieces, picked from {{ n_candidates }}</span>
+      <span>{{ tabs|map(attribute="count")|join(" + ") }} pieces, picked from {{ n_candidates }}</span>
       <span>{% if total_minutes %}~{{ total_minutes }} min read{% else %}{{ picks|length }} pieces{% endif %}</span>
     </div>
     <nav class="shelf" aria-label="Your library">
@@ -24,28 +24,62 @@
 {% if not picks %}
   <p class="empty">Nothing new worth your time today. Enjoy the quiet.</p>
 {% else %}
-  {% set core = picks|rejectattr("wildcard")|list %}
-  {% set wild = picks|selectattr("wildcard")|list %}
-  <ol class="picks">
-  {% for p in core %}
-    {% set i = loop.index0 %}
-    <li class="pick" data-idx="{{ i }}">
-      <div class="num">{{ "%02d"|format(loop.index) }}</div>
-      {% include "_pick.html.j2" %}
-    </li>
+  <div class="tabs" role="tablist" aria-label="Today's two editions">
+  {% for t in tabs %}
+    <button class="tab" type="button" role="tab" id="tab-{{ t.key }}" data-tab="{{ t.key }}"
+            aria-controls="panel-{{ t.key }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>
+      <span class="tab-name">{{ t.label }}</span>
+      <span class="tab-meta">{{ t.count }} piece{{ "" if t.count == 1 else "s" }}{% if t.minutes %} · ~{{ t.minutes }} min{% endif %}<span class="tab-done" data-done="{{ t.key }}"></span></span>
+    </button>
   {% endfor %}
-  </ol>
+  </div>
 
-  {% for p in wild %}
-    {% set i = core|length %}
-    <div class="wild-head">Wildcard</div>
-    <div class="pick wild" data-idx="{{ i }}">
-      <div class="num">✦</div>
-      <div>
-        <p class="wild-note">Outside your usual interests: the best piece today that you probably wouldn't have gone looking for.</p>
+  {% for t in tabs %}
+  <section class="panel" role="tabpanel" id="panel-{{ t.key }}" data-panel="{{ t.key }}" aria-labelledby="tab-{{ t.key }}">
+    {% if not t.count %}
+    <p class="empty">Nothing worth your time on this side today.</p>
+    {% endif %}
+    {% if t.literary %}
+    <p class="epigraph">Chosen for the writing, not the date. Some of these are new; some are decades old.</p>
+    {% for shelf in t.shelves %}
+      <div class="wild-head">{{ shelf.label }}</div>
+      {% for p in shelf.picks %}
+      <div class="pick lit{% if shelf.key == 'featured' %} featured{% endif %}" data-idx="{{ p.idx }}">
         {% include "_pick.html.j2" %}
       </div>
-    </div>
+      {% endfor %}
+    {% endfor %}
+    {% if t.shelf %}
+      <div class="wild-head">Still on the shelf</div>
+      <p class="shelf-sub center">Earlier picks you haven't rated or saved. They stay for three weeks.</p>
+      {% for p in t.shelf %}
+      <div class="pick lit earlier" data-idx="{{ p.idx }}">
+        {% include "_pick.html.j2" %}
+      </div>
+      {% endfor %}
+    {% endif %}
+    {% else %}
+    <ol class="picks">
+    {% for p in t.core %}
+      <li class="pick" data-idx="{{ p.idx }}">
+        <div class="num">{{ "%02d"|format(loop.index) }}</div>
+        {% include "_pick.html.j2" %}
+      </li>
+    {% endfor %}
+    </ol>
+
+    {% for p in t.wild %}
+      <div class="wild-head">Wildcard</div>
+      <div class="pick wild" data-idx="{{ p.idx }}">
+        <div class="num">✦</div>
+        <div>
+          <p class="wild-note">{{ t.wild_note }}</p>
+          {% include "_pick.html.j2" %}
+        </div>
+      </div>
+    {% endfor %}
+    {% endif %}
+  </section>
   {% endfor %}
 {% endif %}
 
@@ -53,11 +87,12 @@
     <div class="fleuron">❦</div>
     <p>That's everything for today. See you tomorrow.</p>
     <div class="colophon">
-      {{ method }} · {{ n_candidates }} candidates from the last {{ window_hours }} hours<br>
+      {{ method }} · {{ n_candidates }} candidates: STEM from the last {{ window_hours }} hours, Literary from any year<br>
       <a href="library.html">Your library</a> &nbsp;·&nbsp;
       <a href="archive.html">Archive</a>{% if repo %} &nbsp;·&nbsp;
       <a href="#" id="token-link">Set up one-tap sending</a> &nbsp;·&nbsp;
       <a href="https://github.com/{{ repo }}/blob/main/taste.md">Taste profile</a> &nbsp;·&nbsp;
+      <a href="https://github.com/{{ repo }}/blob/main/literary.md">Literary brief</a> &nbsp;·&nbsp;
       <a href="https://github.com/{{ repo }}/blob/main/state/learned_taste.md">What it's learned</a> &nbsp;·&nbsp;
       <a href="https://github.com/{{ repo }}/blob/main/feeds.yaml">Sources</a>{% endif %}
     </div>
@@ -136,6 +171,41 @@
   });
   paintShelfCounts();
   refreshBar();
+
+  // ── Tabs: one edition on screen at a time. The address (#humanities) wins, then the last tab used.
+  const tabs = [...document.querySelectorAll(".tab")];
+  const TAB_KEY = "digest-tab";
+  function showTab(key, focus) {
+    if (!tabs.some(t => t.dataset.tab === key)) key = tabs[0].dataset.tab;
+    tabs.forEach(t => {
+      const on = t.dataset.tab === key;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    document.querySelectorAll(".panel").forEach(p => { p.hidden = p.dataset.panel !== key; });
+    store(TAB_KEY, { key });
+    try { history.replaceState(null, "", "#" + key); } catch (e) {}
+  }
+  function paintDone() {  // "· 3 rated" beside each tab's count
+    document.querySelectorAll(".panel").forEach(p => {
+      const n = p.querySelectorAll(".pick.read").length;
+      document.querySelector(`[data-done="${p.dataset.panel}"]`).textContent = n ? ` · ${n} rated` : "";
+    });
+  }
+  if (tabs.length) {
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => { showTab(t.dataset.tab); window.scrollTo({ top: Math.min(window.scrollY, t.parentElement.offsetTop) }); });
+      t.addEventListener("keydown", e => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (step) { e.preventDefault(); showTab(tabs[(i + step + tabs.length) % tabs.length].dataset.tab, true); }
+      });
+    });
+    window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+    showTab(location.hash.slice(1) || load(TAB_KEY).key);
+    document.querySelectorAll(".vote").forEach(b => b.addEventListener("click", paintDone));
+    paintDone();
+  }
 
   document.getElementById("send").addEventListener("click", () => sendFeedback());
 })();
