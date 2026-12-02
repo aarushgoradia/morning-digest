@@ -1,19 +1,19 @@
 # Learned from your feedback
 
-_Auto-generated weekly from 13 votes. Last updated 2026-11-17. Edit taste.md, not this file._
+_Auto-generated weekly from 19 votes. Last updated 2026-12-02. Edit taste.md, not this file._
 
-- **Depth and clear writing beat topic match.** "Great depth" and "well written" are the most common reasons for a like. SemiAnalysis, Thinking Machines, and Lemire's piece all landed because they explain mechanisms in detail and stay readable. Long, substantive technical pieces are fine if the prose is good.
+- **Depth plus readable prose is the strongest signal.** "Great depth" and "well written" show up on most likes, often together. SemiAnalysis (TPU piece, China Stargate visit), Thinking Machines (4-bit training), and Lemire's JSON post all landed because they go deep without needing a lot of setup. Favor long, concrete, explanatory engineering writing, and more SemiAnalysis-style economics-plus-architecture pieces.
 
-- **Chip and infrastructure pieces do best with an economic or strategic angle.** The TPU-for-inference piece and the Inner Mongolia "Stargate" visit were both liked. SemiAnalysis is a reliable source. Pieces that tie hardware to economics, scale, or geography work better than pure microarchitecture.
+- **Hard or unfamiliar material is fine if it's self-contained.** "Nature Abhors an Infinity" was "quite difficult" but still liked. The only technical dislike (Jeremy Kun's CKKS Rescaling) failed because it was a mid-series post that assumed earlier installments. The problem is missing prerequisites, not difficulty. Skip anything that is clearly part N of a series, even from a good source, and even when the topic fits (crypto, math).
 
-- **Low-level performance and numerics work gets a yes.** The 4-bit training piece was marked "more like this," and the 277 GB/s JSON piece also landed. Prefer posts on quantization, low-precision training, and systems optimization where the author walks through the how and why.
+- **Likes for AI-adjacent pieces lean toward unusual angles.** Examples are a benchmark where AIs must lie, a mathematician's account of how doing math feels now, and an essay on understanding what's going on. These are reflective or conceptual, not release news or tutorials. LessWrong curated and Dwarkesh-type pieces work. Thoughtful framing beats a plain how-to.
 
-- **Hard-but-self-contained pieces are welcome; series installments are not.** "Nature Abhors an Infinity" was admittedly difficult and still liked. The CKKS rescaling post was rejected because it depended on earlier posts in the series. Difficulty isn't the problem. Missing prerequisites are. Skip anything that is part N of a sequence, even from a good author.
+- **Wildcards land when they are new-to-me and have real substance.** Hits: the Atlantic piece on prediction markets, Google Research on a quantum-only game, a software job-titles family tree, Atlas Obscura on Tarrafal, and Futility Closet's puzzle. Even a lukewarm one ("not the biggest fan, but interesting") still counted as a success. Wildcards can go beyond science and engineering to history, economics, and offbeat curiosities, as long as they are specific and surprising. Quantum computing and economics essays are good bets.
 
-- **Reflective, meta-level pieces on AI and math work.** The LessWrong piece on how doing math feels, Ben Recht's essay on methods, and the Dwarkesh benchmark post all landed. Opinionated, idea-driven writing about how the field works is a safe pick, ahead of tutorials or derivations.
+- **Humanities picks work when they are idea-driven essays.** Aeon's "Why anything exists" and The Philosophers' Magazine's "When Time Became a Line" were liked for depth, good writing, and a real argument. Philosophy of time or existence and history-of-ideas pieces are a sweet spot. Two humanities dislikes failed for different reasons: The Marginalian's illustrated children's-book piece was "not my topic" (sentimental or whimsical arts-and-culture content), and Guernica's "Three Clocks" was "bad writing." Prose quality is judged strictly in literary pieces, so skip weak or mannered writing even when the theme resembles liked ones (time).
 
-- **Philosophical essays land when well written.** The Aeon piece "Why anything exists" was liked purely for the writing. Aeon-style pieces on big questions fit.
+- **Math and physics work as conceptual essays.** "Nature Abhors an Infinity," the quantum game, and the math-feelings piece all fit the "cool idea" brief. None were derivation-heavy. Keep favoring philosophical or big-picture math and physics.
 
-- **Wildcards work best when they're concrete and new to the reader.** Liked wildcards included the Atlas Obscura piece on a concentration camp in Cabo Verde, a software job-title family tree, and a Futility Closet puzzle. Offbeat history, places, and curiosities are hits. The reaction to the puzzle was lukewarm ("interesting"), so favor the history and place-based picks over recreational-math trivia.
+- **Systems and performance engineering is welcome.** Lemire's 277 GB/s JSON post shows interest in low-level software performance, not only chips and ML. Detailed optimization write-ups with concrete numbers count as depth.
 
-- **Nothing disliked has been news or hype**, so the exclusion list is working. The only miss was a prerequisite problem, not a topic problem.
+- **Little feedback so far on robotics and RL.** Despite the profile, no robotics or RL piece has been rated, so the signal is thin. Keep trying good ones and watch for feedback.
