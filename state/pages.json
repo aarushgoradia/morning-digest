@@ -376,6 +376,14 @@
   }
  },
  "https://poets.org/poem-a-day": {
+  "https://poets.org/poem/abundance": {
+   "author": "",
+   "published": "2026-12-05T14:23:42.247087+00:00",
+   "site": "Poets.org",
+   "summary": "The walnuts are black with rain",
+   "title": "Abundance",
+   "words": 148
+  },
   "https://poets.org/poem/armed-our-super-8-camera": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -455,6 +463,14 @@
    "summary": "How would you describe bird song / to someone who\u2019s never once encountered",
    "title": "Syrinx",
    "words": 258
+  },
+  "https://poets.org/poem/traveller": {
+   "author": "",
+   "published": "2026-12-05T14:23:42.026294+00:00",
+   "site": "Poets.org",
+   "summary": "Beautiful when the world lies dreaming",
+   "title": "The Traveller",
+   "words": 140
   },
   "https://poets.org/poem/tutto-e-sciolto": {
    "author": "",
@@ -1368,6 +1384,14 @@
    "title": "Ode to Plastic Cups",
    "words": 362
   },
+  "https://www.poetryfoundation.org/poems/43199/color-56d221e6ec8fc": {
+   "author": "",
+   "published": "2026-12-05T14:23:41.883749+00:00",
+   "site": "The Poetry Foundation",
+   "summary": "the sky is blue Where the clouds float thro",
+   "title": "Color",
+   "words": 132
+  },
   "https://www.poetryfoundation.org/poems/47970/let-me-tell-you-about-my-marvelous-god": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -1375,6 +1399,14 @@
    "summary": "An atom is working and working, an atom is working in deepest night, then bursting like the farthest star; it is far smaller than a pinprick, far smaller\u2026",
    "title": "Let me tell you about my marvelous god",
    "words": 229
+  },
+  "https://www.poetryfoundation.org/poems/50031/chanukah-lights-tonight": {
+   "author": "",
+   "published": "2026-12-05T14:23:42.001014+00:00",
+   "site": "The Poetry Foundation",
+   "summary": "Friends arrive from nearby towns and dance the twist to \u201cChanukah Lights Tonight,\u201d spin like a dreidel to a klezmer hit.",
+   "title": "Chanukah Lights Tonight",
+   "words": 153
   },
   "https://www.poetryfoundation.org/poems/54142/r-r": {
    "author": "",
@@ -1483,6 +1515,22 @@
    "summary": "Leonard revisits the political scientist Peter Mair\u2019s influential concept of the democratic void: the widening gap between increasingly detached political elites and citizens who no longer participate in the mass\u2026",
    "title": "Froth, Fury, and the Rise of the New Right",
    "words": 4432
+  },
+  "https://www.theideasletter.org/essay/hammer-and-ballot/": {
+   "author": "Arash Azizi",
+   "published": "2026-12-05T14:23:46.081408+00:00",
+   "site": "",
+   "summary": "Communism is often remembered as undemocratic, the ideology that undergirded the authoritarian regimes of Lenin, Mao, Stalin, Tito, and Castro. Working against this blinkered view, Azizi recovers a powerful democratic\u2026",
+   "title": "Hammer and Ballot",
+   "words": 3717
+  },
+  "https://www.theideasletter.org/essay/hinge-of-the-modern-world/": {
+   "author": "Panashe Chigumadzi",
+   "published": "2026-12-05T14:23:45.120403+00:00",
+   "site": "",
+   "summary": "Chigumadzi agrees with Shoki that South Africa\u2019s anti-immigrant politics channels material deprivation toward other, foreign, Black Africans, who are blamed for a crisis they did not create, but she argues\u2026",
+   "title": "Hinge of the Modern World",
+   "words": 13094
   },
   "https://www.theideasletter.org/essay/in-the-comfort-of-apocalypse/": {
    "author": "Marl\u00e8ne Laruelle",
