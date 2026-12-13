@@ -488,6 +488,14 @@
    "title": "[I became a mother when I couldn\u2019t]",
    "words": 129
   },
+  "https://poets.org/poem/lilly": {
+   "author": "",
+   "published": "2026-12-13T19:57:27.055256+00:00",
+   "site": "Poets.org",
+   "summary": "The modest Rose puts forth a thorn:",
+   "title": "The Lilly",
+   "words": 74
+  },
   "https://poets.org/poem/my-daughter-has-grown": {
    "author": "",
    "published": "2026-12-03T05:03:39.891800+00:00",
@@ -1746,6 +1754,14 @@
   }
  },
  "https://www.theideasletter.org/": {
+  "https://www.theideasletter.org/essay/a-journals-journey/": {
+   "author": "Geoff Shullenberger",
+   "published": "2026-12-13T19:57:30.133484+00:00",
+   "site": "",
+   "summary": "How did Telos, a journal founded in 1968 to introduce European Marxist thought and Critical Theory to US readers, come to embrace the right-wing populism associated with Donald Trump? Shullenberger\u2026",
+   "title": "A Journal\u2019s Journey",
+   "words": 4745
+  },
   "https://www.theideasletter.org/essay/against-post-post-apartheid/": {
    "author": "Brian Kagoro",
    "published": "2026-12-06T14:26:31.070961+00:00",
@@ -1913,6 +1929,14 @@
    "summary": "Geuss argues that the crisis of Western societies is more fundamental than political dysfunction or economic decline: the ideological architecture of Western civilization is coming apart along fault lines built\u2026",
    "title": "The Carapace Cracks",
    "words": 3973
+  },
+  "https://www.theideasletter.org/essay/the-century-of-eric-hobsbawm/": {
+   "author": "Enzo Traverso",
+   "published": "2026-12-13T19:57:30.722656+00:00",
+   "site": "",
+   "summary": "Eric Hobsbawm\u2019s enduring power lay in his ability to synthesize vast historical processes into compelling narratives that made the modern world legible. Yet, argues Traverso, the celebrated Marxist historian",
+   "title": "The Century of Eric Hobsbawm",
+   "words": 3792
   },
   "https://www.theideasletter.org/essay/the-contradictions-of-giorgia-meloni/": {
    "author": "Ursula Lindsey",
