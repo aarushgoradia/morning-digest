@@ -691,6 +691,14 @@
    "title": "Melville\u2019s Counterpane | Sydney Review of Books",
    "words": 16
   },
+  "https://sydneyreviewofbooks.com/reviews/punk-lines-on-rachel-coad": {
+   "author": "",
+   "published": "2026-12-14T22:41:16.215235+00:00",
+   "site": "",
+   "summary": "Both visual and verbal in appeal, comics require subtle acts of assemblage to transmit their meaning. Reviewing two graphic novels by Rachel Coad, Bernard Caleo draws on his notion of the comics voice to illustrate what makes the genre so unique.",
+   "title": "Punk Lines | Sydney Review of Books",
+   "words": 8
+  },
   "https://sydneyreviewofbooks.com/reviews/shove-the-unshoveable-astrid-lorange-on-gertrude-stein": {
    "author": "",
    "published": "2026-12-09T19:00:05.709670+00:00",
@@ -1011,6 +1019,14 @@
    "summary": "A collection of nearly five decades of writing showcases George Scialabba\u2019s faith in the moral imagination and his dismay with the ascent of the hypocritical New Right.",
    "title": "In Defense of Progress | Los Angeles Review of Books",
    "words": 1958
+  },
+  "https://lareviewofbooks.org/article/humanitys-final-age-the-religion-of-technology-in-the-age-of-ai/": {
+   "author": "",
+   "published": "2026-12-07T13:30:00+00:00",
+   "site": "Los Angeles Review of Books",
+   "summary": "Rereading David F. Noble\u2019s \u2018The Religion of Technology\u2019 in the age of AI.",
+   "title": "Artificial Eschatology | Los Angeles Review of Books",
+   "words": 1960
   },
   "https://lareviewofbooks.org/article/love-revolution-unfinished-novel-aleksandr-solzhenitsyn-soviet-union/": {
    "author": "",
@@ -1354,6 +1370,9 @@
   "https://www.wsj.com/arts-culture/books/the-letters-of-robert-frost-volume-4-review-the-roads-not-spoken-6d68ea23?st=gCT5bn&reflink=desktopwebshare_permalink": {
    "skip": true
   },
+  "https://www.wsj.com/arts-culture/books/the-performance-of-art-review-a-clash-of-art-and-life-38d2f50e?st=vEbu89&reflink=desktopwebshare_permalink": {
+   "skip": true
+  },
   "https://yalereview.org/article/charlie-tyson-new-autodidacts": {
    "author": "",
    "published": "2026-12-08T16:44:41.192254+00:00",
@@ -1492,6 +1511,14 @@
    "title": "The Friction of Interests",
    "words": 3915
   },
+  "https://www.bostonreview.net/articles/the-price-of-the-ticket/": {
+   "author": "",
+   "published": "2026-12-14T22:41:15.818697+00:00",
+   "site": "Boston Review",
+   "summary": "Twenty-five years ago, a rebellion shook Cincinnati. It laid clear the stakes of the defund movement.",
+   "title": "The Price of the Ticket",
+   "words": 5744
+  },
   "https://www.bostonreview.net/articles/the-real-path-to-abundance/": {
    "author": "",
    "published": "2026-12-04T05:58:57.473328+00:00",
@@ -1621,6 +1648,14 @@
    "summary": "An atom is working and working, an atom is working in deepest night, then bursting like the farthest star; it is far smaller than a pinprick, far smaller\u2026",
    "title": "Let me tell you about my marvelous god",
    "words": 229
+  },
+  "https://www.poetryfoundation.org/poems/49606/early-december-in-croton-on-hudson": {
+   "author": "",
+   "published": "2026-12-14T22:41:22.066099+00:00",
+   "site": "The Poetry Foundation",
+   "summary": "Bone- pale, the recent snow Fastens like fur to the river.",
+   "title": "Early December in Croton-on-Hudson",
+   "words": 124
   },
   "https://www.poetryfoundation.org/poems/50031/chanukah-lights-tonight": {
    "author": "",
@@ -1993,6 +2028,22 @@
    "summary": "The crisis of literacy and the humanities predates smartphones and AI, argues Davies, who traces its origins to a transformation in how society understands language and learning. From the 1980s\u2026",
    "title": "The Right Words in the Right Order",
    "words": 3117
+  },
+  "https://www.theideasletter.org/essay/the-second-creation-and-the-destruction-of-worlds/": {
+   "author": "Noortje Marres",
+   "published": "2026-12-14T22:41:23.941228+00:00",
+   "site": "",
+   "summary": "Marres returns to the German philosopher Hans Blumenberg to uncovers the origins of tech elites\u2019 ambition to remake the world. Blumenberg traced that ambition back through modern experimental science to\u2026",
+   "title": "The Second Creation and the Destruction of Worlds",
+   "words": 5012
+  },
+  "https://www.theideasletter.org/essay/the-thesis-of-political-capitalism/": {
+   "author": "Dylan Riley",
+   "published": "2026-12-14T22:41:24.838601+00:00",
+   "site": "",
+   "summary": "The defining feature of our era is, for Riley, the rise of \u201cpolitical capitalism,\u201d in which profits increasingly depend on political power to inflate asset values rather than on productivity-enhancing\u2026",
+   "title": "The Thesis of Political Capitalism",
+   "words": 3318
   },
   "https://www.theideasletter.org/essay/total-historian/": {
    "author": "Nicholas Mulder",
@@ -2405,6 +2456,22 @@
    "summary": "Melissa Febos looks for her past, present, and future selves in the bathroom mirror.",
    "title": "Melissa Febos's Object of Desire",
    "words": 1513
+  },
+  "https://yalereview.org/article/most-read-poems-of-2026": {
+   "author": "",
+   "published": "2026-12-14T22:41:15.790305+00:00",
+   "site": "The Yale Review",
+   "summary": "Read the most popular poems of the year, by Jorie Graham, Patricia Lockwood, and more.",
+   "title": "Our Most-Read Poems of 2026",
+   "words": 757
+  },
+  "https://yalereview.org/article/most-read-prose-of-2026": {
+   "author": "",
+   "published": "2026-12-14T22:41:15.614809+00:00",
+   "site": "The Yale Review",
+   "summary": "Read the most popular stories of the year, by Lauren Oyler, Aria Aber, and more.",
+   "title": "Our Most-Read Prose of 2026",
+   "words": 786
   },
   "https://yalereview.org/article/nathan-englander-what-are-we-doing-what-have-we-done": {
    "author": "",
