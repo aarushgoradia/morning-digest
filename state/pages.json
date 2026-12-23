@@ -520,6 +520,14 @@
    "title": "The Graveyard",
    "words": 162
   },
+  "https://poets.org/poem/headwaters": {
+   "author": "",
+   "published": "2026-12-23T12:20:31.831602+00:00",
+   "site": "Poets.org",
+   "summary": "Riding my bike through floodwaters, / I travel nowhere but back in time.",
+   "title": "Headwaters",
+   "words": 109
+  },
   "https://poets.org/poem/holy-grail-bird": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -1228,6 +1236,14 @@
    "title": "Saki\u2019s two selves",
    "words": 1685
   },
+  "https://firstthings.com/after-disenchantment/": {
+   "author": "Carlos Eire",
+   "published": "2026-11-24T06:00:00+00:00",
+   "site": "First Things",
+   "summary": "What does the phrase \u201cdisenchantment of the world\u201d mean? Disenchantment is easy to identify and even easier to feel, but giving a precise definition of this phrase is tough...",
+   "title": "After Disenchantment - First Things",
+   "words": 7789
+  },
   "https://freebeacon.com/culture/shelf-life-how-books-became-a-business/": {
    "author": "Robert Messenger",
    "published": "2026-12-13T10:02:32+00:00",
@@ -1243,6 +1259,14 @@
    "summary": "",
    "title": "Too Much Sense, by Lauren Oyler",
    "words": 4665
+  },
+  "https://harpers.org/archive/2027/01/the-great-crack-jordan-kisner-utopian-experiments-italy/": {
+   "author": "",
+   "published": "2026-12-23T12:20:36.304058+00:00",
+   "site": "Harper's Magazine",
+   "summary": "After disaster, a utopian experiment in Italy",
+   "title": "The Great Crack, by Jordan Kisner",
+   "words": 5196
   },
   "https://hedgehogreview.com/issues/why-america-needs-a-third-founding/articles/agency-for-everyone": {
    "author": "https://hedgehogreview.com/contributors/malloy-owen",
@@ -1407,6 +1431,9 @@
   "https://thereader.mitpress.mit.edu/curiosity-is-no-solo-act/": {
    "skip": true
   },
+  "https://thereader.mitpress.mit.edu/the-anthropologist-who-unraveled-in-melanesia/": {
+   "skip": true
+  },
   "https://thereader.mitpress.mit.edu/the-mexican-avant-garde-poet-who-fished-the-waves-of-early-radio/": {
    "skip": true
   },
@@ -1463,6 +1490,9 @@
    "skip": true
   },
   "https://www.chronicle.com/article/this-age-of-academic-conformity": {
+   "skip": true
+  },
+  "https://www.chronicle.com/article/what-does-it-mean-to-understand-what-you-read": {
    "skip": true
   },
   "https://www.commonwealmagazine.org/jensen-dwight-macdonald-review": {
@@ -1528,6 +1558,14 @@
    "summary": "W\u200be began\u200b the Booker year just after Christmas 2025. Over the course of seven months we would read 163 books and...",
    "title": "Patricia Lockwood \u00b7 Diary: My Booker Year",
    "words": 4116
+  },
+  "https://www.lrb.co.uk/the-paper/v48/n23/toril-moi/reading-lessons": {
+   "author": "Toril Moi",
+   "published": "2026-12-24T00:00:00+00:00",
+   "site": "London Review of Books",
+   "summary": "If everything fits the label \u2018close reading\u2019, then the term loses all meaning. Is every thought, every philosophical...",
+   "title": "Toril Moi \u00b7 Reading Lessons",
+   "words": 7164
   },
   "https://www.newscientist.com/article/2601034-new-scientist-book-club-how-urine-changed-the-course-of-human-history/": {
    "author": "Kit Chapman",
@@ -1739,6 +1777,9 @@
    "words": 4805
   },
   "https://www.wsj.com/arts-culture/books/the-letters-of-robert-frost-volume-4-review-the-roads-not-spoken-6d68ea23?st=gCT5bn&reflink=desktopwebshare_permalink": {
+   "skip": true
+  },
+  "https://www.wsj.com/arts-culture/books/the-lightning-bug-and-the-lightning-review-great-american-novelist-997018ad?st=MPQE6J&reflink=desktopwebshare_permalink": {
    "skip": true
   },
   "https://www.wsj.com/arts-culture/books/the-performance-of-art-review-a-clash-of-art-and-life-38d2f50e?st=vEbu89&reflink=desktopwebshare_permalink": {
@@ -2099,6 +2140,14 @@
    "summary": "Broad leather keeps time, calibrating different hours in different zones unaware of the grammar that makes sense.",
    "title": "Winter",
    "words": 119
+  },
+  "https://www.poetryfoundation.org/poems/57833/mistletoe": {
+   "author": "",
+   "published": "2026-12-23T12:20:31.828429+00:00",
+   "site": "The Poetry Foundation",
+   "summary": "Sitting under the mistletoe  (Pale-green, fairy mistletoe),  One last candle burning low,  All the sleepy dancers gone,  Just one candle burning on, \u2026",
+   "title": "Mistletoe",
+   "words": 117
   }
  },
  "https://www.thedial.world/": {
