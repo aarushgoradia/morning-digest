@@ -122,6 +122,14 @@
    "title": "On Dissenters and Martyrs",
    "words": 3011
   },
+  "https://hedgehogreview.com/web-features/thr/posts/on-photography-and-friendship": {
+   "author": "https://hedgehogreview.com/contributors/john-rosenthal",
+   "published": "2026-12-21T12:03:27-05:00",
+   "site": "THR Web Features",
+   "summary": "Train thoughts on photography.",
+   "title": "On Photography and Friendship",
+   "words": 2862
+  },
   "https://hedgehogreview.com/web-features/thr/posts/the-torment-of-individualism": {
    "author": "https://hedgehogreview.com/contributors/heather-penatzer",
    "published": "2026-11-03T10:04:35-05:00",
@@ -299,6 +307,14 @@
    "summary": "Samuel G. Freedman traces the long and contradictory intellectual journey of the man behind Project 2025.",
    "title": "The Inconvenient Scholarship of Kevin Roberts | Los Angeles Review of Books",
    "words": 5600
+  },
+  "https://lareviewofbooks.org/article/thorlak-patron-saint-autism-consecrated-iceland-beiter-shadows/": {
+   "author": "",
+   "published": "2026-12-23T13:30:00+00:00",
+   "site": "Los Angeles Review of Books",
+   "summary": "The campaign to make Thorlak of Iceland the patron saint of autism.",
+   "title": "Sweeter Are Your Utterances | Los Angeles Review of Books",
+   "words": 4625
   },
   "https://lareviewofbooks.org/article/yuri-herrera-jason-porter-scene-larb-quarterly/": {
    "author": "",
@@ -487,6 +503,14 @@
    "summary": "Then call me traitor if you must, / Shout treason and default!",
    "title": "To Certain Critics",
    "words": 131
+  },
+  "https://poets.org/poem/clary-sage": {
+   "author": "",
+   "published": "2026-12-24T12:29:28.137101+00:00",
+   "site": "Poets.org",
+   "summary": "The years have concluded that I will carry emptiness",
+   "title": "Clary Sage",
+   "words": 182
   },
   "https://poets.org/poem/collards-baptismal": {
    "author": "",
@@ -1183,6 +1207,14 @@
    "summary": "On-policy, dense supervision is a useful tool for distillation",
    "title": "On-Policy Distillation",
    "words": 6197
+  },
+  "https://thinkingmachines.ai/blog/taming-reward-seeking/": {
+   "author": "Thinking Machines Lab",
+   "published": "2026-12-23T00:00:00+00:00",
+   "site": "Thinking Machines Lab",
+   "summary": "How we measured and mitigated reward-seeking misbehavior during training of Inkling 2 Small and Mini.",
+   "title": "Taming Reward Seeking in Inkling 2 Small and Mini",
+   "words": 7848
   },
   "https://thinkingmachines.ai/blog/the-future-worth-building-is-human/": {
    "author": "Thinking Machines Lab",
