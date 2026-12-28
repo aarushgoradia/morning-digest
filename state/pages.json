@@ -236,6 +236,14 @@
    "title": "The Hunger of Joseph | Los Angeles Review of Books",
    "words": 2473
   },
+  "https://lareviewofbooks.org/article/islamic-futurisms-speculative-fiction-gaza-rohingya-baghdad-uyghur/": {
+   "author": "",
+   "published": "2026-12-27T13:30:00+00:00",
+   "site": "Los Angeles Review of Books",
+   "summary": "Islamic futurism today offers a garden of absences\u2014of home, of the dead, of those who have surrendered themselves, of that which has been taken away.",
+   "title": "Islamic Futurisms | Los Angeles Review of Books",
+   "words": 4286
+  },
   "https://lareviewofbooks.org/article/jessica-fisher-allegory-poetry-larb-quarterly-scene/": {
    "author": "",
    "published": "2026-11-25T13:30:00+00:00",
@@ -679,6 +687,14 @@
    "summary": "Our home security camera tells us / when an object crosses its line of sight\u2014",
    "title": "Person Seen 2:18AM",
    "words": 148
+  },
+  "https://poets.org/poem/prize-stock": {
+   "author": "",
+   "published": "2026-12-28T14:18:48.776667+00:00",
+   "site": "Poets.org",
+   "summary": "I watched a red medicine hat / drop from his dam and became",
+   "title": "Prize Stock",
+   "words": 155
   },
   "https://poets.org/poem/reconciliation-0": {
    "author": "",
@@ -1553,6 +1569,9 @@
   "https://www.chronicle.com/article/the-digital-humanities-was-a-dead-end": {
    "skip": true
   },
+  "https://www.chronicle.com/article/the-rise-and-fall-of-a-heterodox-historical-society": {
+   "skip": true
+  },
   "https://www.chronicle.com/article/this-age-of-academic-conformity": {
    "skip": true
   },
@@ -1662,6 +1681,14 @@
    "summary": "Turning sewage into fertilizer gives human waste a useful second life. What happens to the forever chemicals that come with it?",
    "title": "What Happens After We Flush?",
    "words": 3290
+  },
+  "https://www.newyorker.com/magazine/2027/01/04/what-the-word-of-the-year-says-about-us": {
+   "author": "Adam Gopnik",
+   "published": "2026-12-27T11:00:00+00:00",
+   "site": "The New Yorker",
+   "summary": "The real omnipresence of \u201cagency\u201d\u2014Merriam-Webster\u2019s Word of the Year for 2026\u2014comes from our fear that soon nobody will have any.",
+   "title": "What the Word of the Year Says About Us",
+   "words": 1146
   },
   "https://www.noemamag.com/a-wikipedia-of-alternative-facts/": {
    "author": "",
@@ -1840,6 +1867,9 @@
    "title": "Our buildings really have grown uglier",
    "words": 4805
   },
+  "https://www.wsj.com/arts-culture/books/historys-greatest-drinking-games-review-drinking-for-the-fun-of-it-8706edf5?st=QDRjLG&reflink=desktopwebshare_permalink": {
+   "skip": true
+  },
   "https://www.wsj.com/arts-culture/books/the-letters-of-robert-frost-volume-4-review-the-roads-not-spoken-6d68ea23?st=gCT5bn&reflink=desktopwebshare_permalink": {
    "skip": true
   },
@@ -1859,6 +1889,14 @@
   }
  },
  "https://www.bostonreview.net/articles/": {
+  "https://www.bostonreview.net/articles/a-vast-messy-masterpiece/": {
+   "author": "",
+   "published": "2026-12-28T14:18:44.864259+00:00",
+   "site": "Boston Review",
+   "summary": "The memoirs of Alexander Herzen.",
+   "title": "A Vast, Messy, Self-Indulgent, Sentimental, Politically Questionable Masterpiece",
+   "words": 5417
+  },
   "https://www.bostonreview.net/articles/exit-and-exception/": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -2180,6 +2218,14 @@
    "summary": "I like to cross these borders. I suck it like an arm until it breaks me. The children in the woods run by like children.",
    "title": "I Will Not Save the World",
    "words": 217
+  },
+  "https://www.poetryfoundation.org/poems/52283/let-us-gather-in-a-flourishing-way": {
+   "author": "",
+   "published": "2026-12-28T14:18:48.643585+00:00",
+   "site": "The Poetry Foundation",
+   "summary": "Let us gather in a flourishing way with sunluz grains abriendo los cantos que cargamos cada d\u00eda\u00a0\u00a0\u00a0 en el young pasto nuestro cuerpo para regalar y dar\u2026",
+   "title": "[Let Us Gather in a Flourishing Way]",
+   "words": 259
   },
   "https://www.poetryfoundation.org/poems/53741/christmas-1970": {
    "author": "",
@@ -2600,6 +2646,14 @@
    "summary": "DuBrul argues that AI is becoming a powerful new mediator of meaning for people in psychological distress\u2014it offers an unprecedented opportunity to feel heard, but also risks amplifying delusions and\u2026",
    "title": "The Machine Will Never Say\u00a0I\u2019m\u00a0Losing You",
    "words": 4140
+  },
+  "https://www.theideasletter.org/essay/the-medium-as-a-site-of-struggle/": {
+   "author": "Hedley Twidle",
+   "published": "2026-12-28T14:18:51.736182+00:00",
+   "site": "",
+   "summary": "South African photography, whether emerging from the front lines of oppression and struggle, or documenting everyday life in a troubled, hopeful place, has occupied a distinctive position in the annals\u2026",
+   "title": "The Medium as a Site of Struggle",
+   "words": 6899
   },
   "https://www.theideasletter.org/essay/the-peoples-republic-of-techno-optimists/": {
    "author": "Selina Xu",
