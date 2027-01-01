@@ -672,6 +672,14 @@
    "title": "My Daughter Has Grown Up",
    "words": 152
   },
+  "https://poets.org/poem/new-years-greeting": {
+   "author": "",
+   "published": "2027-01-01T13:41:07.897515+00:00",
+   "site": "Poets.org",
+   "summary": "Pick a card. It could be tender",
+   "title": "New Year\u2019s Greeting",
+   "words": 150
+  },
   "https://poets.org/poem/old-hilltop": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -2345,6 +2353,14 @@
    "title": "R & R",
    "words": 228
   },
+  "https://www.poetryfoundation.org/poems/54327/to-the-new-year": {
+   "author": "",
+   "published": "2027-01-01T13:41:07.973744+00:00",
+   "site": "The Poetry Foundation",
+   "summary": "With what stillness at last  you appear in the valley  your first sunlight reaching down  to touch the tips of a few  high leaves that do not stir  as\u2026",
+   "title": "To the New Year",
+   "words": 157
+  },
   "https://www.poetryfoundation.org/poems/54517/the-tea-and-sage-poem": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -2863,6 +2879,22 @@
   }
  },
  "https://www.thesunmagazine.org/": {
+  "https://www.thesunmagazine.org/articles/22185-ode-to-my-kind": {
+   "author": "",
+   "published": "2027-01-01T13:41:10.213242+00:00",
+   "site": "",
+   "summary": "Here I am, once again among my kind, / half-moon high outside the window / rowing its light down the empty street, parting / the dark waves of the parking lot, soaking the oak leaves / all the way through.",
+   "title": "Ode To My Kind",
+   "words": 825
+  },
+  "https://www.thesunmagazine.org/articles/24212-ode-to-the-jacuzzi-at-the-23rd-st-y": {
+   "author": "",
+   "published": "2027-01-01T13:41:09.941106+00:00",
+   "site": "",
+   "summary": "Ode To The Jacuzzi At The 23rd St. Y",
+   "title": "Ode To The Jacuzzi At The 23rd St. Y",
+   "words": 756
+  },
   "https://www.thesunmagazine.org/articles/24770-observations-on-ice": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -2871,6 +2903,14 @@
    "title": "Observations On Ice",
    "words": 7780
   },
+  "https://www.thesunmagazine.org/articles/25010-ode-to-scotch-and-a-pretzel-while-watching-movies-with-my-dog": {
+   "author": "",
+   "published": "2027-01-01T13:41:09.186730+00:00",
+   "site": "",
+   "summary": "Tonight it seems a flowering branch of the tree / of pleasure to sit on my green couch with a tumbler / of scotch and a salted pretzel while people / pretending to be other people wheel / through the toothy gears of their lives.",
+   "title": "Ode To Scotch And A Pretzel While Watching Movies With My Dog",
+   "words": 864
+  },
   "https://www.thesunmagazine.org/articles/26340-hello-gorgeous": {
    "author": "",
    "published": "2000-01-01T00:00:00+00:00",
@@ -2878,6 +2918,14 @@
    "summary": "His biggest thrill was meeting someone new. Three or four times a day, at least, he would see a girl and just be unable to stop looking at her. Hello, gorgeous! he would think.",
    "title": "Hello, Gorgeous!",
    "words": 2007
+  },
+  "https://www.thesunmagazine.org/articles/26462-ode-to-a-serotonin-reuptake-inhibitor": {
+   "author": "",
+   "published": "2027-01-01T13:41:09.486778+00:00",
+   "site": "",
+   "summary": "The last time I went to my psychiatrist\u2019s office, he asked me how I felt. I said that with the pills he was giving me, I felt as happy as a clam.",
+   "title": "Ode To A Serotonin-Reuptake Inhibitor",
+   "words": 1427
   },
   "https://www.thesunmagazine.org/articles/26949-ode-to-a-summer-evening-in-france": {
    "author": "",
@@ -2982,6 +3030,46 @@
    "summary": "Our current system says to poor people, \u201cShow us what you can do for us, and then maybe we will pay you a wage. It might not be enough to live on, but that\u2019s your problem.\u201d",
    "title": "The Bottom Line",
    "words": 5558
+  },
+  "https://www.thesunmagazine.org/articles/613-forces-of-nature": {
+   "author": "",
+   "published": "2027-01-01T13:41:07.894912+00:00",
+   "site": "",
+   "summary": "The birth of a foal, the destruction of a wildfire, the anger of a parent",
+   "title": "Forces of Nature",
+   "words": 7185
+  },
+  "https://www.thesunmagazine.org/articles/613-happy-man": {
+   "author": "",
+   "published": "2027-01-01T13:41:08.625953+00:00",
+   "site": "",
+   "summary": "When I looked at Daddy\u2019s face, his eyes were closed; this wasn\u2019t about seeing. So I took his same position, face slanted up toward the sky, eyes shut tight, a hurricane blowing against my face and up my nightgown.",
+   "title": "Happy Man",
+   "words": 3536
+  },
+  "https://www.thesunmagazine.org/articles/613-secret-name": {
+   "author": "",
+   "published": "2027-01-01T13:41:08.204806+00:00",
+   "site": "",
+   "summary": "The cat will come bounding in any second, making good time with his one back leg, which the shelter lady told them had grown extra muscular to compensate. If he had lost one of his front legs, she said, that would have permanently screwed up his balance. To lose a back leg instead was, in the\u2026",
+   "title": "Secret Name",
+   "words": 5418
+  },
+  "https://www.thesunmagazine.org/articles/613-small-repairs": {
+   "author": "",
+   "published": "2027-01-01T13:41:08.969791+00:00",
+   "site": "",
+   "summary": "There is a moment, holding something fragile, when caution and care begin to feel indistinguishable. You stop asking whether the object will last and start asking how to live with its limits.",
+   "title": "Small Repairs",
+   "words": 1443
+  },
+  "https://www.thesunmagazine.org/articles/613-when-the-levee-breaks": {
+   "author": "",
+   "published": "2027-01-01T13:41:07.657348+00:00",
+   "site": "",
+   "summary": "A lot of state and local governments are thirsty for data or models or tools they can use. Local governments are interested in training, education, and outreach. But these programs are currently being curtailed at the federal level. Are states going to fill the void? It remains to be seen.",
+   "title": "When the Levee Breaks",
+   "words": 5236
   }
  },
  "https://yalereview.org/": {
